@@ -1,6 +1,4 @@
 import ollama
-import json
-import os
 
 
 class PersonalAssistant:
