@@ -11,18 +11,6 @@ class PersonalAssistant:
 
         ]
 
-    def load_history(self):
-        if os.path.exists(self.storage_file):
-            with open(self.storage_file, 'r') as f:
-                return json.load(f)
-
-
-        return [{"role": "system", "content": f"Your name is {self.name}. You are a helpful personal assistant."}]
-
-    def save_history(self):
-        with open(self.storage_file, 'w') as f:
-            json.dump(self.history, f, indent=4)
-
     def chat(self):
         print(f"--- {self.name} is online (Model: {self.model}) ---")
         print("Type 'quit' or 'exit' to stop.\n")
@@ -31,7 +19,6 @@ class PersonalAssistant:
             user_input = input("You: ")
 
             if user_input.lower() in ['quit', 'exit']:
-                self.save_history()
                 print(f"{self.name}: Goodbye!")
                 break
 
@@ -45,7 +32,6 @@ class PersonalAssistant:
                 print(f"\n{self.name}: {assistant_response}\n")
 
                 self.history.append({"role": "assistant", "content": assistant_response})
-                self.save_history()
 
             except Exception as e:
                 print(f"An error occurred: {e}")
