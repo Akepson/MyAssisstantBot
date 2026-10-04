@@ -4,9 +4,12 @@ import ollama
 class PersonalAssistant:
     def __init__(self, model='llama3', storage_file='chat_history.json', name='Akepson'):
         self.model = model
-        self.storage_file = storage_file
         self.name = name  # we define the name here
-        self.history = self.load_history()
+        #Historics unique in memoric. Nothing is written on the driver.
+        self.history = [
+            { "role": "system", "content": f"Your name is {self.name}. You are a helpful personal assistant."}
+
+        ]
 
     def load_history(self):
         if os.path.exists(self.storage_file):
