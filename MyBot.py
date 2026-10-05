@@ -26,11 +26,17 @@ class PersonalAssistant:
 
             try:
                 print(f"\n{self.name}: ", end="", flush=True)
+
+
                 assistant_response = ""
+                for chunk in ollama.chat(model=self.model, messages=self.history, stream=True):
+                    token = chunk["message"]["content"]
+                    print(token, end="", flush=True)
+                    assistant_response += token
 
 
 
-                print(f"\n{self.name}: {assistant_response}\n")
+                print("\n")
 
                 self.history.append({"role": "assistant", "content": assistant_response})
 
