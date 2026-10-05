@@ -25,6 +25,8 @@ class PersonalAssistant:
             self.history.append({"role": "user", "content": user_input})
 
             try:
+                print(f"\n{self.name}: ", end="", flush=True)
+                assistant_response = ""
 
 
 
