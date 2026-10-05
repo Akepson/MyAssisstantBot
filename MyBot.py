@@ -1,4 +1,5 @@
 import ollama
+from datetime import datetime
 
 
 class PersonalAssistant:
