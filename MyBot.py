@@ -25,8 +25,7 @@ class PersonalAssistant:
             self.history.append({"role": "user", "content": user_input})
 
             try:
-                response = ollama.chat(model=self.model, messages=self.history)
-                assistant_response = response['message']['content']
+
 
 
                 print(f"\n{self.name}: {assistant_response}\n")
