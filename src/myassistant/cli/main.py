@@ -97,7 +97,9 @@ def list_models() -> None:
 
     typer.echo(f"Models installed in Ollama ({len(models)}):")
     for model in models:
-        default_marker = " (default)" if _model_is_installed(settings.default_model, [model]) else ""
+        default_marker = (
+            " (default)" if _model_is_installed(settings.default_model, [model]) else ""
+        )
         typer.echo(f"- {model.name}{default_marker} — {_format_model_size(model.size_bytes)}")
         if model.parameter_size or model.quantization_level:
             details = " / ".join(
