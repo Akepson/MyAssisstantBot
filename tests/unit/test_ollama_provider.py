@@ -54,7 +54,7 @@ class FakeOllamaClient:
         self,
         *,
         model: str,
-        messages: list[Mapping[str, Any]],
+        messages: Sequence[Mapping[str, Any]],
         stream: bool,
     ) -> AsyncIterator[Any]:
         self.request_model = model
