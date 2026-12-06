@@ -1,9 +1,9 @@
 """Tests for the provider-independent assistant reply use case."""
 
 import asyncio
+from collections.abc import AsyncIterator, Sequence
 
 import pytest
-from collections.abc import AsyncIterator, Sequence
 
 from myassistant.application.conversations.events import (
     StreamCompleted,
