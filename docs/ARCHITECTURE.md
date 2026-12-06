@@ -87,6 +87,9 @@ src/myassistant/
       permissions.py
     memory/
       entities.py
+    shared/
+      errors.py
+      ids.py
 
   application/
     conversations/
@@ -96,6 +99,12 @@ src/myassistant/
     models/
       list_models.py
       select_model.py
+    memory/
+      remember.py
+      search_memory.py
+      forget_memory.py
+    tools/
+      execute_tool.py
     ports/
       llm_provider.py
       conversation_repository.py
@@ -112,6 +121,9 @@ src/myassistant/
       models.py
       repositories.py
       migrations/
+    tools/
+      registry.py
+      filesystem/
 
   api/
     app.py
@@ -162,6 +174,8 @@ Tool calls follow a controlled lifecycle: model proposal â†’ schema validation â
 
 Use a versioned prefix: `/api/v1`.
 
+Initial endpoint candidates:
+
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Minimal process health check |
@@ -193,6 +207,12 @@ The exact API contract will be finalized when the conversation use cases are imp
 - The first web experience connects to the local backend on the same machine.
 - A browser on another device cannot use the host machine's loopback address. Remote access is a separate deployment mode requiring explicit setup, strong authentication, and TLS.
 - Never publish the local API to the network by default.
+
+### CLI
+
+- Keep the CLI lightweight.
+- Route commands through the same application use cases as the API.
+- Reuse validation and error handling rather than calling Ollama directly from command handlers.
 
 ## 8. Data and privacy model
 
