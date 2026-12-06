@@ -1,0 +1,274 @@
+"""Contract tests for ephemeral conversation and SSE endpoints."""
+
+import asyncio
+from collections.abc import AsyncIterator, Sequence
+from uuid import UUID, uuid4
+
+from httpx import ASGITransport, AsyncClient
+
+from myassistant.api.app import create_app
+from myassistant.application.ports.errors import LLMProviderError
+from myassistant.application.ports.llm_provider import ProviderChunk
+from myassistant.config.settings import Settings
+from myassistant.domain.conversations.message import ChatMessage, MessageRole
+from myassistant.domain.conversations.turn import TurnStatus
+from myassistant.domain.models.available_model import AvailableModel
+
+
+class FakeModelCatalog:
+    def __init__(
+        self,
+        models: Sequence[AvailableModel] = (),
+        error: LLMProviderError | None = None,
+    ) -> None:
+        self.models = tuple(models)
+        self.error = error
+
+    async def list_models(self) -> tuple[AvailableModel, ...]:
+        if self.error is not None:
+            raise self.error
+        return self.models
+
+
+class FakeLLMProvider:
+    def __init__(
+        self,
+        chunks: Sequence[str] = ("Bonjour", " !"),
+        error: LLMProviderError | None = None,
+    ) -> None:
+        self.chunks = tuple(chunks)
+        self.error = error
+        self.received_messages: list[tuple[ChatMessage, ...]] = []
+
+    async def stream_chat(
+        self,
+        *,
+        model: str,
+        messages: Sequence[ChatMessage],
+    ) -> AsyncIterator[ProviderChunk]:
+        self.received_messages.append(tuple(messages))
+        for chunk in self.chunks:
+            yield ProviderChunk(content=chunk)
+        if self.error is not None:
+            raise self.error
+
+
+def _create_app(
+    *,
+    model_catalog_provider: FakeModelCatalog,
+    llm_provider: FakeLLMProvider,
+):
+    return create_app(
+        model_catalog_provider=model_catalog_provider,
+        llm_provider=llm_provider,
+        settings=Settings(_env_file=None, default_model="llama3.2"),
+    )
+
+
+def test_create_conversation_and_stream_multiple_messages() -> None:
+    llm = FakeLLMProvider()
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            (AvailableModel(name="llama3.2:latest"),)
+        ),
+        llm_provider=llm,
+    )
+
+    async def run() -> tuple[dict[str, object], str, str]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            assert created.status_code == 201
+            conversation = created.json()
+            conversation_id = conversation["id"]
+
+            first = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Bonjour"},
+            )
+            assert first.status_code == 200
+            assert first.headers["content-type"].startswith("text/event-stream")
+            assert "event: message.started" in first.text
+            assert "event: message.delta" in first.text
+            assert "event: message.completed" in first.text
+            assert '"content": "Bonjour !"' in first.text
+
+            second = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Et ensuite ?"},
+            )
+            assert second.status_code == 200
+            return conversation, first.text, second.text
+
+    conversation, first_stream, second_stream = asyncio.run(run())
+
+    assert conversation["model"] == "llama3.2:latest"
+    assert '"content": "Bonjour !"' in first_stream
+    assert "message.completed" in second_stream
+    assert len(llm.received_messages) == 2
+    assert llm.received_messages[0][-1] == ChatMessage(
+        role=MessageRole.USER,
+        content="Bonjour",
+    )
+    assert llm.received_messages[1][-3:] == (
+        ChatMessage(role=MessageRole.USER, content="Bonjour"),
+        ChatMessage(role=MessageRole.ASSISTANT, content="Bonjour !"),
+        ChatMessage(role=MessageRole.USER, content="Et ensuite ?"),
+    )
+    assert llm.received_messages[1][0].role is MessageRole.SYSTEM
+
+
+def test_create_conversation_rejects_a_model_that_is_not_installed() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            (AvailableModel(name="qwen2.5:latest"),)
+        ),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[int, dict[str, object]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            response = await client.post("/api/v1/conversations", json={"model": "llama3.2"})
+        return response.status_code, response.json()
+
+    status_code, payload = asyncio.run(run())
+
+    assert status_code == 422
+    assert payload["detail"]["code"] == "model_not_found"
+
+
+def test_create_conversation_maps_catalogue_unavailability_to_503() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            error=LLMProviderError(
+                code="provider_unavailable",
+                public_message="Ollama is not available.",
+            )
+        ),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[int, dict[str, object]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            response = await client.post("/api/v1/conversations", json={})
+        return response.status_code, response.json()
+
+    status_code, payload = asyncio.run(run())
+
+    assert status_code == 503
+    assert payload["detail"]["message"] == "Ollama is not available."
+
+
+def test_message_for_unknown_conversation_returns_404() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            (AvailableModel(name="llama3.2:latest"),)
+        ),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[int, dict[str, object]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            response = await client.post(
+                f"/api/v1/conversations/{uuid4()}/messages",
+                json={"content": "Hello"},
+            )
+        return response.status_code, response.json()
+
+    status_code, payload = asyncio.run(run())
+
+    assert status_code == 404
+    assert payload["detail"]["code"] == "conversation_not_found"
+
+
+def test_failed_model_turn_is_not_committed_to_conversation_history() -> None:
+    llm = FakeLLMProvider(
+        chunks=(),
+        error=LLMProviderError(
+            code="provider_error",
+            public_message="Ollama returned a generation error.",
+        ),
+    )
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            (AvailableModel(name="llama3.2:latest"),)
+        ),
+        llm_provider=llm,
+    )
+    service = application.state.conversation_service
+
+    async def run() -> tuple[str, int, str]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            response = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "This request should fail."},
+            )
+            return conversation_id, response.status_code, response.text
+
+    conversation_id, status_code, body = asyncio.run(run())
+    session = service.get_session(UUID(conversation_id))
+
+    assert status_code == 200
+    assert "event: message.failed" in body
+    assert session.conversation.messages == ()
+    assert session.conversation.turns[-1].status is TurnStatus.FAILED
+
+
+def test_delete_conversation_removes_the_ephemeral_session() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            (AvailableModel(name="llama3.2:latest"),)
+        ),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[int, int]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            deleted = await client.delete(f"/api/v1/conversations/{conversation_id}")
+            missing = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "This session is gone."},
+            )
+            return deleted.status_code, missing.status_code
+
+    delete_status, follow_up_status = asyncio.run(run())
+
+    assert delete_status == 204
+    assert follow_up_status == 404
+
+
+def test_second_message_is_rejected_while_a_turn_is_active() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(
+            (AvailableModel(name="llama3.2:latest"),)
+        ),
+        llm_provider=FakeLLMProvider(),
+    )
+    service = application.state.conversation_service
+
+    async def run() -> tuple[int, str]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = UUID(created.json()["id"])
+            service.stream_reply(conversation_id=conversation_id, content="Still working")
+            response = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "A competing message"},
+            )
+            service.get_session(conversation_id).conversation.cancel_active_turn()
+            return response.status_code, response.json()["detail"]["code"]
+
+    status_code, error_code = asyncio.run(run())
+
+    assert status_code == 409
+    assert error_code == "conversation_busy"

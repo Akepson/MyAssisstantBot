@@ -47,14 +47,17 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 ## Phase 3 — Local API
 
-- [ ] Build FastAPI routes around application use cases, including the installed-model catalogue.
-- [ ] Version public routes under `/api/v1`.
-- [ ] Implement normalized Server-Sent Events.
+- [x] Build FastAPI routes around application use cases for the installed-model catalogue and ephemeral conversations.
+- [x] Version public routes under `/api/v1`.
+- [x] Implement normalized Server-Sent Events for assistant start, delta, completion, and failure events.
 - [ ] Add local-client authentication, strict CORS, Host/Origin validation, and request limits.
 - [ ] Keep the local server bound to loopback by default.
-- [ ] Add API contract tests and client-disconnection scenarios.
+- [x] Add API contract tests for model selection, session lifecycle, context retention, failures, and interrupted turns.
+- [ ] Verify cancellation through real browser/desktop transport-disconnect scenarios.
 
 **Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
+
+**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. Authentication, strict origin validation, request limits, and full client-disconnect integration tests remain open; keep the API on loopback.
 
 ## Phase 4 — Privacy and local data
 

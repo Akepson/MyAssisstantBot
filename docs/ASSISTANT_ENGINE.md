@@ -2,7 +2,7 @@
 
 The assistant engine is the part of MyAssisstantBot that understands a conversation request and coordinates a model response. It is deliberately independent of the terminal, desktop, web, and HTTP frameworks.
 
-This document describes the first working slice of the engine. Conversation persistence, the shared API, and desktop/web clients are separate roadmap items.
+This document describes the provider-neutral engine, the terminal client, and the first local API conversation flow. Durable conversation persistence and desktop/web clients are separate roadmap items.
 
 ## The request path
 
@@ -30,7 +30,7 @@ Ollama AsyncClient
 ProviderChunk --> normalized assistant stream events --> CLI output
 ```
 
-The same `StreamAssistantReply` use case will later be called by the API. Desktop and web clients will consume that API rather than connecting to Ollama themselves.
+The API's `ConversationSessionService` calls the same `StreamAssistantReply` use case as the terminal client. Desktop and web clients will consume the API rather than connecting to Ollama themselves.
 
 ## Domain messages
 
@@ -69,7 +69,7 @@ The implementation follows the official [Ollama Python library streaming example
 
 A successful request always ends with `StreamCompleted`, even when the provider emits only one text fragment. A failed request ends with `StreamFailed`. Cancellation is intentionally re-raised so the caller can stop the work rather than treating a cancelled response as a normal provider failure.
 
-A client must not add an assistant message to conversation history until it receives `StreamCompleted`. The current CLI follows this rule through the Conversation aggregate, which commits the user and assistant messages together only after a completed event.
+A client must not add an assistant message to conversation history until it receives `StreamCompleted`. Both the CLI and API session service follow this rule through the Conversation aggregate, which commits the user and assistant messages together only after a completed event. The API serializes the four event types as `message.started`, `message.delta`, `message.completed`, and `message.failed` SSE events.
 
 ## Context window
 
@@ -87,7 +87,7 @@ This gives the prototype a predictable upper bound without pretending that one m
 
 ## Privacy behavior
 
-The CLI keeps the current conversation in memory for the lifetime of the process. It does not write messages or model responses to disk. Durable history and long-term memory are separate opt-in features and are not implemented by this engine slice.
+The CLI keeps the current conversation in memory for the lifetime of the process. API sessions are held in an in-process registry and can be deleted explicitly. Neither client writes messages or model responses to disk. Durable history and long-term memory are separate opt-in features and are not implemented by this engine slice.
 
 The assistant engine does not log prompts, completions, or imported content. Provider errors returned to the user are deliberately less detailed than the underlying SDK exceptions.
 
@@ -136,10 +136,30 @@ The `doctor` command verifies that Ollama can answer a model-list request and ch
 
 Model downloads are intentionally not automatic. Install a model yourself with `ollama pull <model>`; see [MODEL_MANAGEMENT.md](./MODEL_MANAGEMENT.md) for details.
 
+## Local conversation API
+
+The API exposes these local-only endpoints under `/api/v1`:
+
+| Endpoint | Behavior |
+|---|---|
+| `POST /conversations` | Create an ephemeral conversation with the configured or requested installed model |
+| `POST /conversations/{id}/messages` | Submit one user message and receive a Server-Sent Events stream |
+| `DELETE /conversations/{id}` | Remove the in-memory session |
+
+The SSE event names are `message.started`, `message.delta`, `message.completed`, and `message.failed`. Each event's `data` field is JSON. A successful turn is committed to in-memory history; a failed or cancelled turn is not. Concurrent turns on one conversation are rejected with HTTP 409, unknown sessions return HTTP 404, and a model that is not installed returns HTTP 422.
+
+Start the API on loopback only:
+
+```bash
+uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
+```
+
+Full transport-level client-disconnect tests, local-client authentication, strict CORS, Host/Origin validation, and request limits remain future hardening work. Do not expose this API to a network.
+
 ## Next steps
 
 The next engine increments are:
 
 1. exercise cancellation through real API client disconnects;
-2. provider-aware context budgeting;
-3. expose conversation lifecycle, model catalogue, and stream events through the API.
+2. add local-client authentication and request-origin protections;
+3. add provider-aware context budgeting.

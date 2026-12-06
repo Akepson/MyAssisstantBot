@@ -2,9 +2,10 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends
 
 from myassistant.api.dependencies import get_model_catalog_provider
+from myassistant.api.errors import provider_error_response
 from myassistant.api.schemas import AvailableModelResponse, ModelsResponse
 from myassistant.application.models.list_available_models import ListAvailableModels
 from myassistant.application.ports.errors import LLMProviderError
@@ -21,15 +22,7 @@ async def list_models(
     try:
         models = await ListAvailableModels(provider).execute()
     except LLMProviderError as exc:
-        response_status = (
-            status.HTTP_503_SERVICE_UNAVAILABLE
-            if exc.code == "provider_unavailable"
-            else status.HTTP_502_BAD_GATEWAY
-        )
-        raise HTTPException(
-            status_code=response_status,
-            detail={"code": exc.code, "message": exc.public_message},
-        ) from exc
+        raise provider_error_response(exc) from exc
 
     return ModelsResponse(
         models=[

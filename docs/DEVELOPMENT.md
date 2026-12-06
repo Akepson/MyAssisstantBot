@@ -113,7 +113,31 @@ Start the API with the command above, then check:
 - `http://127.0.0.1:8000/docs` for the development API reference;
 - `http://127.0.0.1:8000/api/v1/models` to list installed Ollama models as JSON.
 
-The model catalogue endpoint is read-only. It returns a provider-neutral model name and optional size, parameter-count, and quantization metadata. If Ollama cannot be reached, the endpoint responds with HTTP 503 and a safe error message. Tests inject a fake catalogue provider, so they do not download models or require Ollama.
+The model catalogue endpoint is read-only. It returns a provider-neutral model name and optional size, parameter-count, and quantization metadata. The conversation endpoints keep a session registry in process memory, verify that the selected model is installed, and stream start/delta/completion/failure events as Server-Sent Events (SSE). Completed turns are committed to that in-memory session; failed or cancelled turns are not added to model context. Sessions disappear when the API process stops.
+
+Create a conversation:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/conversations \
+  -H "Content-Type: application/json" \
+  -d '{"model":"llama3:latest"}'
+```
+
+Send a message and keep the stream unbuffered (replace `CONVERSATION_ID` with the returned ID):
+
+```bash
+curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
+  -H "Content-Type: application/json" \
+  -d '{"content":"Bonjour !"}'
+```
+
+Delete the session when you are finished:
+
+```bash
+curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID
+```
+
+Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service level; a full browser/desktop disconnect test remains part of end-to-end API hardening.
 
 The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls. Do not expose the API to a network at this stage.
 

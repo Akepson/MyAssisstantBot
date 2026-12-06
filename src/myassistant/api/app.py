@@ -3,10 +3,13 @@
 from fastapi import FastAPI
 
 from myassistant import __version__
+from myassistant.api.routes.conversations import router as conversations_router
 from myassistant.api.routes.health import router as health_router
 from myassistant.api.routes.models import router as models_router
+from myassistant.application.conversations.session_service import ConversationSessionService
+from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
-from myassistant.config.settings import get_settings
+from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.logging.setup import configure_logging
 
@@ -14,14 +17,16 @@ from myassistant.logging.setup import configure_logging
 def create_app(
     *,
     model_catalog_provider: ModelCatalogProvider | None = None,
+    llm_provider: LLMProvider | None = None,
+    settings: Settings | None = None,
 ) -> FastAPI:
-    """Build the API app from the current validated configuration.
+    """Build the API app from validated settings and provider adapters.
 
-    A provider can be injected by tests or by an alternate application runtime.
+    Providers and settings can be injected by tests or by another local runtime.
     """
-    settings = get_settings()
-    docs_enabled = settings.environment != "production"
-    configure_logging(settings.log_level)
+    active_settings = settings if settings is not None else get_settings()
+    docs_enabled = active_settings.environment != "production"
+    configure_logging(active_settings.log_level)
 
     application = FastAPI(
         title="MyAssisstantBot API",
@@ -31,13 +36,22 @@ def create_app(
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
-    application.state.model_catalog_provider = (
-        model_catalog_provider
-        if model_catalog_provider is not None
-        else OllamaProvider(host=settings.ollama_host)
+    ollama_provider = OllamaProvider(host=active_settings.ollama_host)
+    catalog_provider = (
+        model_catalog_provider if model_catalog_provider is not None else ollama_provider
+    )
+    chat_provider = llm_provider if llm_provider is not None else ollama_provider
+    application.state.model_catalog_provider = catalog_provider
+    application.state.conversation_service = ConversationSessionService(
+        model_catalog=catalog_provider,
+        llm_provider=chat_provider,
+        default_model=active_settings.default_model,
+        max_context_messages=active_settings.max_context_messages,
+        request_timeout_seconds=active_settings.request_timeout_seconds,
     )
     application.include_router(health_router)
     application.include_router(models_router)
+    application.include_router(conversations_router)
     return application
 
 

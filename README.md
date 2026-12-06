@@ -6,7 +6,7 @@ MyAssisstantBot is an early stage project to build a capable personal assistant 
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, and first versioned model-catalogue API endpoint are available; the desktop and web applications are planned, not available yet.
+> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, and ephemeral conversation/SSE API are available; the desktop and web applications are planned, not available yet.
 
 ## What we are building
 
@@ -25,7 +25,8 @@ The repository currently includes:
 - a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
-- a minimal FastAPI application with health and versioned installed-model endpoints;
+- a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints;
+- normalized Server-Sent Events for streamed assistant replies;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -92,7 +93,25 @@ uv run mypy
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Then open `http://127.0.0.1:8000/docs` for the development API reference, visit `http://127.0.0.1:8000/health` for its health check, or request `http://127.0.0.1:8000/api/v1/models` to list installed Ollama models as JSON. The model endpoint is read-only and requires Ollama to be running.
+Then open `http://127.0.0.1:8000/docs` for the development API reference, visit `http://127.0.0.1:8000/health` for its health check, or request `http://127.0.0.1:8000/api/v1/models` to list installed Ollama models as JSON.
+
+Create an ephemeral conversation with an installed model:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/conversations \
+  -H "Content-Type: application/json" \
+  -d '{"model":"llama3:latest"}'
+```
+
+Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
+
+```bash
+curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
+  -H "Content-Type: application/json" \
+  -d '{"content":"Bonjour !"}'
+```
+
+The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete an in-memory conversation with `DELETE /api/v1/conversations/{id}`. Sessions and messages are held only in the API process memory and disappear when it stops.
 
 The API binds to loopback in this example. Do not expose it to your network or the Internet until remote access has authentication, TLS, and an explicit security review.
 
@@ -112,7 +131,7 @@ See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 
 ## Privacy defaults
 
-The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. Conversation messages are held in memory for the active CLI session and are not written to disk. Local history and long-term memory will be introduced later as explicit opt-in features.
+The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. CLI conversations are held in memory for the active process, and API sessions are held in the API process memory; neither is written to disk. Local history and long-term memory will be introduced later as explicit opt-in features.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 

@@ -1,0 +1,133 @@
+"""Ephemeral conversation and Server-Sent Events endpoints."""
+
+import json
+from collections.abc import AsyncIterator
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import StreamingResponse
+
+from myassistant.api.dependencies import get_conversation_service
+from myassistant.api.errors import provider_error_response
+from myassistant.api.schemas import (
+    ConversationResponse,
+    CreateConversationRequest,
+    MessageRequest,
+)
+from myassistant.application.conversations.events import (
+    AssistantStreamEvent,
+    StreamCompleted,
+    StreamDelta,
+    StreamFailed,
+    StreamStarted,
+)
+from myassistant.application.conversations.session_service import (
+    ConversationBusyError,
+    ConversationNotFoundError,
+    ConversationSessionService,
+    ModelNotAvailableError,
+)
+from myassistant.application.ports.errors import LLMProviderError
+
+router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
+
+
+@router.post("", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
+async def create_conversation(
+    payload: CreateConversationRequest,
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> ConversationResponse:
+    """Create a new ephemeral session using an installed local model."""
+    try:
+        session = await service.create_conversation(payload.model)
+    except ModelNotAvailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "model_not_found", "message": str(exc)},
+        ) from exc
+    except LLMProviderError as exc:
+        raise provider_error_response(exc) from exc
+
+    return ConversationResponse(
+        id=session.conversation.id,
+        model=session.model,
+        created_at=session.conversation.created_at,
+    )
+
+
+@router.post("/{conversation_id}/messages")
+def send_message(
+    conversation_id: UUID,
+    payload: MessageRequest,
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> StreamingResponse:
+    """Stream normalized assistant events for one user message."""
+    try:
+        events = service.stream_reply(
+            conversation_id=conversation_id,
+            content=payload.content,
+        )
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "conversation_not_found", "message": str(exc)},
+        ) from exc
+    except ConversationBusyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "conversation_busy", "message": str(exc)},
+        ) from exc
+
+    return StreamingResponse(
+        _encode_sse(events),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(
+    conversation_id: UUID,
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> Response:
+    """Remove an ephemeral session from memory."""
+    try:
+        service.delete_conversation(conversation_id)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "conversation_not_found", "message": str(exc)},
+        ) from exc
+    except ConversationBusyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "conversation_busy", "message": str(exc)},
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _encode_sse(
+    events: AsyncIterator[AssistantStreamEvent],
+) -> AsyncIterator[str]:
+    """Encode application events as named, UTF-8 friendly SSE messages."""
+    async for event in events:
+        if isinstance(event, StreamStarted):
+            event_name = "message.started"
+            payload = {"model": event.model}
+        elif isinstance(event, StreamDelta):
+            event_name = "message.delta"
+            payload = {"content": event.content}
+        elif isinstance(event, StreamCompleted):
+            event_name = "message.completed"
+            payload = {"content": event.content}
+        elif isinstance(event, StreamFailed):
+            event_name = "message.failed"
+            payload = {"code": event.code, "message": event.message}
+        else:
+            continue
+
+        yield f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"

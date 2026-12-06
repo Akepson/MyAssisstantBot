@@ -1,0 +1,151 @@
+"""Ephemeral conversation session orchestration shared by API clients."""
+
+import asyncio
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from uuid import UUID
+
+from myassistant.application.conversations.events import (
+    AssistantStreamEvent,
+    StreamCompleted,
+    StreamFailed,
+)
+from myassistant.application.conversations.prompt import DEFAULT_SYSTEM_PROMPT
+from myassistant.application.conversations.stream_reply import StreamAssistantReply
+from myassistant.application.models.list_available_models import ListAvailableModels
+from myassistant.application.ports.llm_provider import LLMProvider
+from myassistant.application.ports.model_catalog import ModelCatalogProvider
+from myassistant.domain.conversations.conversation import Conversation
+from myassistant.domain.conversations.message import ChatMessage, MessageRole
+
+
+class ConversationNotFoundError(LookupError):
+    """Raised when a requested in-memory session does not exist."""
+
+
+class ConversationBusyError(RuntimeError):
+    """Raised when a session already has an active model turn."""
+
+
+class ModelNotAvailableError(ValueError):
+    """Raised when the requested model is not installed locally."""
+
+
+@dataclass(slots=True)
+class ConversationSession:
+    """A conversation and its selected model, held only in process memory."""
+
+    conversation: Conversation
+    model: str
+
+
+class ConversationSessionService:
+    """Create and manage ephemeral conversations using application-owned ports."""
+
+    def __init__(
+        self,
+        *,
+        model_catalog: ModelCatalogProvider,
+        llm_provider: LLMProvider,
+        default_model: str,
+        max_context_messages: int = 40,
+        request_timeout_seconds: float = 180.0,
+    ) -> None:
+        self._model_catalog = model_catalog
+        self._assistant = StreamAssistantReply(
+            llm_provider,
+            max_context_messages=max_context_messages,
+            request_timeout_seconds=request_timeout_seconds,
+        )
+        self._default_model = default_model
+        self._sessions: dict[UUID, ConversationSession] = {}
+
+    async def create_conversation(self, model: str | None = None) -> ConversationSession:
+        """Create an in-memory conversation after verifying its model is installed."""
+        requested_model = (model or self._default_model).strip()
+        if not requested_model:
+            raise ModelNotAvailableError("A model name is required.")
+
+        available_models = await ListAvailableModels(self._model_catalog).execute()
+        selected_model = next(
+            (
+                item.name
+                for item in available_models
+                if _model_key(item.name) == _model_key(requested_model)
+            ),
+            None,
+        )
+        if selected_model is None:
+            raise ModelNotAvailableError(
+                f"Model '{requested_model}' is not installed. "
+                f"Run 'ollama pull {requested_model}' and try again."
+            )
+
+        conversation = Conversation(
+            system_message=ChatMessage(
+                role=MessageRole.SYSTEM,
+                content=DEFAULT_SYSTEM_PROMPT,
+            )
+        )
+        session = ConversationSession(conversation=conversation, model=selected_model)
+        self._sessions[conversation.id] = session
+        return session
+
+    def get_session(self, conversation_id: UUID) -> ConversationSession:
+        """Return a session or raise a safe not-found error."""
+        session = self._sessions.get(conversation_id)
+        if session is None:
+            raise ConversationNotFoundError("Conversation was not found.")
+        return session
+
+    def stream_reply(
+        self,
+        *,
+        conversation_id: UUID,
+        content: str,
+    ) -> AsyncIterator[AssistantStreamEvent]:
+        """Start a turn immediately and return its normalized event stream."""
+        session = self.get_session(conversation_id)
+        if session.conversation.active_turn is not None:
+            raise ConversationBusyError("This conversation already has an active turn.")
+
+        session.conversation.start_turn(content)
+        return self._run_turn(session)
+
+    def delete_conversation(self, conversation_id: UUID) -> None:
+        """Delete an in-memory session unless a model turn is still active."""
+        session = self.get_session(conversation_id)
+        if session.conversation.active_turn is not None:
+            raise ConversationBusyError("Cannot delete a conversation while a turn is active.")
+        del self._sessions[conversation_id]
+
+    async def _run_turn(
+        self,
+        session: ConversationSession,
+    ) -> AsyncIterator[AssistantStreamEvent]:
+        """Run a turn and commit history only after a completed model response."""
+        conversation = session.conversation
+        try:
+            async for event in self._assistant.execute(
+                model=session.model,
+                messages=conversation.messages_for_active_turn(),
+            ):
+                if isinstance(event, StreamCompleted):
+                    conversation.complete_active_turn(event.content)
+                elif isinstance(event, StreamFailed):
+                    conversation.fail_active_turn(event.code)
+                yield event
+        except asyncio.CancelledError:
+            if conversation.active_turn is not None:
+                conversation.cancel_active_turn()
+            raise
+        finally:
+            # Also covers a client that closes the streaming response early.
+            if conversation.active_turn is not None:
+                conversation.cancel_active_turn()
+
+
+def _model_key(name: str) -> str:
+    """Treat an omitted Ollama tag as the explicit default 'latest' tag."""
+    normalized = name.strip().casefold()
+    return normalized if ":" in normalized else f"{normalized}:latest"

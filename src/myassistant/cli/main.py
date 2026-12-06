@@ -12,6 +12,7 @@ from myassistant.application.conversations.events import (
     StreamFailed,
     StreamStarted,
 )
+from myassistant.application.conversations.prompt import DEFAULT_SYSTEM_PROMPT
 from myassistant.application.conversations.stream_reply import StreamAssistantReply
 from myassistant.application.models.list_available_models import ListAvailableModels
 from myassistant.application.ports.errors import LLMProviderError
@@ -154,7 +155,8 @@ def chat(
 
     typer.echo(f"MyAssisstantBot is ready ({selected_model}).")
     typer.echo("Your conversation stays in memory for this session only.")
-    typer.echo("Type /exit or /quit to leave.\n")
+    typer.echo("Type /exit or /quit to leave.
+")
 
     try:
         asyncio.run(
@@ -166,7 +168,8 @@ def chat(
             )
         )
     except KeyboardInterrupt:
-        typer.echo("\nSession ended.")
+        typer.echo("
+Session ended.")
 
 
 async def _run_chat(
@@ -186,11 +189,7 @@ async def _run_chat(
     conversation = Conversation(
         system_message=ChatMessage(
             role=MessageRole.SYSTEM,
-            content=(
-                "You are MyAssisstantBot, a thoughtful personal AI assistant. "
-                "Be clear, helpful, and honest. Do not claim to have taken actions "
-                "that you have not actually performed."
-            ),
+            content=DEFAULT_SYSTEM_PROMPT,
         )
     )
 
@@ -198,7 +197,8 @@ async def _run_chat(
         try:
             user_input = input("You: ").strip()
         except EOFError:
-            typer.echo("\nSession ended.")
+            typer.echo("
+Session ended.")
             return
 
         if not user_input:
