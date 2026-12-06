@@ -28,21 +28,22 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Propagate cancellation and map provider errors to safe application errors.
 - [x] Add fake providers and adapter tests so unit tests do not need a running model.
 - [x] Add an interactive CLI chat command that uses the shared application use case.
-- [ ] Add explicit Conversation and Turn lifecycle entities.
+- [x] Add explicit Conversation and Turn lifecycle entities with completed, failed, and cancelled states.
 - [x] Add a configurable request timeout with a safe failure event.
 - [ ] Add model-aware token budgeting.
 
-**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. The remaining Conversation/Turn entities and token-aware budgeting are tracked as follow-up work. Timeout, cancellation, and provider error behavior are covered by unit tests.
+**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. Token-aware budgeting remains follow-up work. Conversation and Turn lifecycle state, timeout, cancellation, and provider error behavior are covered by unit tests. Timeout, cancellation, and provider error behavior are covered by unit tests.
 
 ## Phase 2 — Conversation lifecycle
 
-- [ ] Implement session creation and turn lifecycle.
-- [ ] Handle partial output, interrupted turns, retries, and provider failures.
-- [ ] Add context-window budgeting and a documented trimming strategy.
-- [ ] Add deterministic tests for streaming order and cancellation.
-- [ ] Keep CLI behavior on the shared application layer.
+- [x] Implement in-memory session creation and turn lifecycle through the Conversation aggregate.
+- [x] Handle interrupted turns and provider failures without committing incomplete messages.
+- [x] Add a documented message-count context limit and trimming strategy.
+- [x] Add deterministic tests for stream events, cancellation, and turn state transitions.
+- [x] Keep CLI behavior on the shared application layer and Conversation aggregate.
+- [ ] Add retry policies and reconnect behavior.
 
-**Exit criteria:** a conversation behaves consistently across turns, including when a model request fails or is cancelled.
+**Current result:** the CLI uses an in-memory Conversation aggregate that tracks streaming, completed, failed, and cancelled turns. Failed and cancelled user messages are not added to committed model context. Retry behavior and token-aware context budgeting remain follow-up work.
 
 ## Phase 3 — Local API
 

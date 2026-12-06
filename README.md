@@ -22,7 +22,7 @@ The repository currently includes:
 
 - a Python package under `src/myassistant`;
 - validated settings loaded from environment variables;
-- a provider-neutral streaming conversation use case;
+- a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter;
 - an interactive terminal chat command;
 - a minimal FastAPI application and health endpoint;

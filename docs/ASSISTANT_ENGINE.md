@@ -118,7 +118,6 @@ A live local-model smoke test is still useful before a release, but it is not pa
 The next engine increments are:
 
 1. model discovery and provider health checks;
-2. explicit conversation and turn lifecycle types;
-3. exercise cancellation through real API client disconnects;
-4. provider-aware context budgeting;
-5. the API endpoint that exposes these events as SSE.
+2. exercise cancellation through real API client disconnects;
+3. provider-aware context budgeting;
+4. expose conversation lifecycle and stream events through the API.

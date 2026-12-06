@@ -13,6 +13,7 @@ from myassistant.application.conversations.events import (
 )
 from myassistant.application.conversations.stream_reply import StreamAssistantReply
 from myassistant.config.settings import get_settings
+from myassistant.domain.conversations.conversation import Conversation
 from myassistant.domain.conversations.message import ChatMessage, MessageRole
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.logging.setup import configure_logging
@@ -88,8 +89,8 @@ async def _run_chat(
         max_context_messages=max_context_messages,
         request_timeout_seconds=request_timeout_seconds,
     )
-    messages = [
-        ChatMessage(
+    conversation = Conversation(
+        system_message=ChatMessage(
             role=MessageRole.SYSTEM,
             content=(
                 "You are MyAssisstantBot, a thoughtful personal AI assistant. "
@@ -97,7 +98,7 @@ async def _run_chat(
                 "that you have not actually performed."
             ),
         )
-    ]
+    )
 
     while True:
         try:
@@ -112,23 +113,30 @@ async def _run_chat(
             typer.echo("MyAssisstantBot: Talk to you soon.")
             return
 
-        messages.append(ChatMessage(role=MessageRole.USER, content=user_input))
-        response_completed = False
+        conversation.start_turn(user_input)
 
-        async for event in assistant.execute(model=model, messages=messages):
-            if isinstance(event, StreamStarted):
-                print("MyAssisstantBot: ", end="", flush=True)
-            elif isinstance(event, StreamDelta):
-                print(event.content, end="", flush=True)
-            elif isinstance(event, StreamCompleted):
-                print("\n", flush=True)
-                messages.append(ChatMessage(role=MessageRole.ASSISTANT, content=event.content))
-                response_completed = True
-            elif isinstance(event, StreamFailed):
-                print(f"\nMyAssisstantBot: {event.message}\n", flush=True)
-
-        if not response_completed:
-            messages.pop()
+        try:
+            async for event in assistant.execute(
+                model=model,
+                messages=conversation.messages_for_active_turn(),
+            ):
+                if isinstance(event, StreamStarted):
+                    print("MyAssisstantBot: ", end="", flush=True)
+                elif isinstance(event, StreamDelta):
+                    print(event.content, end="", flush=True)
+                elif isinstance(event, StreamCompleted):
+                    print("\n", flush=True)
+                    conversation.complete_active_turn(event.content)
+                elif isinstance(event, StreamFailed):
+                    print(f"\nMyAssisstantBot: {event.message}\n", flush=True)
+                    conversation.fail_active_turn(event.code)
+        except asyncio.CancelledError:
+            if conversation.active_turn is not None:
+                conversation.cancel_active_turn()
+            raise
+        finally:
+            if conversation.active_turn is not None:
+                conversation.fail_active_turn("interrupted")
 
 
 def main() -> None:
