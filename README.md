@@ -77,11 +77,13 @@ Keep `.env`, databases, model data, logs, and personal documents out of Git. The
 ## Project documentation
 
 - [Architecture](docs/ARCHITECTURE.md) — how the pieces fit together and the boundaries between them.
+- [Assistant engine](docs/ASSISTANT_ENGINE.md) — provider abstraction, streaming events, context selection, and CLI usage.
 - [Roadmap](docs/ROADMAP.md) — the planned delivery phases and their acceptance criteria.\n- [Delivery plan](docs/DELIVERY_PLAN.md) — realistic milestones for a 10–15 hour weekly schedule.
 - [Development guide](docs/DEVELOPMENT.md) — environment setup and everyday commands.
 - [Project standards](docs/PROJECT_STANDARDS.md) — language, writing, code, and documentation conventions.
 - [Contributing](CONTRIBUTING.md) — how to propose and deliver changes.
 - [Security](SECURITY.md) — how to report a security concern responsibly.
+- [Architecture decisions](docs/decisions/) — the reasoning behind key technical choices.
 
 ## A note on the name
 

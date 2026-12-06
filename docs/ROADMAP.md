@@ -20,14 +20,18 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 ## Phase 1 — Assistant engine and provider boundary
 
-- [ ] Define conversation, message, and turn domain types.
-- [ ] Define the application-owned `LLMProvider` port.
-- [ ] Implement the Ollama adapter behind that port.
-- [ ] Normalize provider output into typed application events.
-- [ ] Add bounded context, timeouts, cancellation, and typed errors.
-- [ ] Add a fake provider so unit tests do not need a running model.
+- [x] Add immutable `ChatMessage` and `MessageRole` domain types.
+- [x] Define the application-owned `LLMProvider` port.
+- [x] Implement the asynchronous Ollama adapter behind that port.
+- [x] Normalize provider output into typed start, delta, completion, and failure events.
+- [x] Add a configurable message-count context bound and preserve the first system instruction.
+- [x] Propagate cancellation and map provider errors to safe application errors.
+- [x] Add fake providers and adapter tests so unit tests do not need a running model.
+- [x] Add an interactive CLI chat command that uses the shared application use case.
+- [ ] Add explicit Conversation and Turn lifecycle entities.
+- [ ] Add provider request timeouts and model-aware token budgeting.
 
-**Exit criteria:** the core conversation flow is testable without Ollama and can stream a response through a stable provider interface.
+**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. The remaining Conversation/Turn entities, request timeouts, and token-aware budgeting are tracked as follow-up work.
 
 ## Phase 2 — Conversation lifecycle
 

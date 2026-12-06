@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     ollama_host: str = "http://127.0.0.1:11434"
     default_model: str = Field(default="llama3.2", min_length=1)
+    max_context_messages: int = Field(default=40, ge=2, le=200)
     persistence_mode: Literal["ephemeral"] = "ephemeral"
 
     @field_validator("ollama_host")

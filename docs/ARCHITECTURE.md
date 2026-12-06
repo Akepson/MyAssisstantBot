@@ -153,6 +153,8 @@ Define an application-owned `LLMProvider` port. The first adapter will use Ollam
 
 The port should cover model discovery, streaming chat, embeddings where supported, and provider health. Provider-specific responses must be converted into application-owned types.
 
+The first engine slice is implemented under `domain/conversations`, `application/conversations`, and `infrastructure/llm/ollama`. It includes an immutable `ChatMessage` value, an application-owned `LLMProvider` protocol, an async `OllamaProvider` adapter, and the `StreamAssistantReply` use case. The terminal client uses the same use case; the desktop, web, and API integrations will follow later. See [ASSISTANT_ENGINE.md](./ASSISTANT_ENGINE.md) for the implemented event contract and current limitations.
+
 The conversation flow should emit normalized events such as:
 
 - `message.started`
@@ -162,7 +164,7 @@ The conversation flow should emit normalized events such as:
 - `message.completed`
 - `message.failed`
 
-Each event should identify the conversation, turn, and sequence. The application must handle cancellation, timeouts, partial output, and provider failures. A failed or interrupted turn must not silently appear as a complete assistant response.
+The current implementation emits typed start, delta, completion, and failure events. It propagates cancellation and maps provider failures to safe messages. Conversation identifiers, turn identifiers, sequence numbers, and explicit request timeouts will be added with the API and conversation lifecycle work. A failed or interrupted turn must not silently appear as a complete assistant response.
 
 Tool calls follow a controlled lifecycle: model proposal → schema validation → permission check → user confirmation when required → execution → structured result → optional follow-up model response.
 

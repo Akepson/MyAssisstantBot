@@ -1,14 +1,15 @@
 # Development guide
 
-This guide covers the current Python foundation. Desktop and web development instructions will be added when those applications are introduced.
+This guide covers the current Python foundation and the local interactive chat. Desktop and web development instructions will be added when those applications are introduced.
 
 ## Requirements
 
 - Python 3.12–3.15;
 - [uv](https://docs.astral.sh/uv/);
-- Git.
+- Git;
+- [Ollama](https://ollama.com/) for interactive chat.
 
-Ollama is only needed when the model integration is implemented. The current health endpoint, CLI status command, and automated tests do not require a model to be installed or running.
+Ollama does not need to be running for the health endpoint, CLI status command, or automated tests.
 
 ## First-time setup
 
@@ -24,6 +25,23 @@ On Windows PowerShell, replace the last command with:
 ```powershell
 Copy-Item .env.example .env
 ```
+
+## Start a local chat
+
+Make sure Ollama is running and pull the model configured in `.env` (the default is `llama3.2`):
+
+```bash
+ollama pull llama3.2
+uv run myassistant chat
+```
+
+Choose another model that is already installed with:
+
+```bash
+uv run myassistant chat --model qwen2.5
+```
+
+Use `/exit` or `/quit` to leave the chat. The current CLI stores conversation context in memory for the active session only.
 
 ## Useful commands
 
@@ -57,8 +75,11 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_ENVIRONMENT` | `development` | Controls development-only API documentation |
 | `MYASSISTANT_LOG_LEVEL` | `INFO` | Application log level |
 | `MYASSISTANT_OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama endpoint |
-| `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Model name to use when the provider is connected |
+| `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Default installed Ollama model |
+| `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
+
+The context setting is a message-count limit, not a token counter. The engine keeps the first system instruction and the most recent messages within this bound. A provider-aware token budget will be considered separately.
 
 The persistence setting makes the current privacy default explicit. `ephemeral` is the only supported value today; local history will be introduced later as an opt-in feature. No conversation storage is implemented in this foundation.
 
