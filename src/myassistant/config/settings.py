@@ -1,0 +1,40 @@
+"""Validated application settings loaded from environment variables."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Settings shared by the API, CLI, and future desktop runtime."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="MYASSISTANT_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    environment: Literal["development", "test", "production"] = "development"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    ollama_host: str = "http://127.0.0.1:11434"
+    default_model: str = Field(default="llama3.2", min_length=1)
+    persistence_mode: Literal["ephemeral"] = "ephemeral"
+
+    @field_validator("ollama_host")
+    @classmethod
+    def validate_ollama_host(cls, value: str) -> str:
+        """Catch common configuration mistakes before the provider is started."""
+        normalized = value.strip().rstrip("/")
+        if not normalized.startswith(("http://", "https://")):
+            raise ValueError("ollama_host must start with http:// or https://")
+        return normalized
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return one validated settings object for the current process."""
+    return Settings()

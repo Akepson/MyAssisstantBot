@@ -1,0 +1,87 @@
+# Development guide
+
+This guide covers the current Python foundation. Desktop and web development instructions will be added when those applications are introduced.
+
+## Requirements
+
+- Python 3.12–3.15;
+- [uv](https://docs.astral.sh/uv/);
+- Git.
+
+Ollama is only needed when the model integration is implemented. The current health endpoint, CLI status command, and automated tests do not require a model to be installed or running.
+
+## First-time setup
+
+```bash
+git clone https://github.com/Akepson/MyAssisstantBot.git
+cd MyAssisstantBot
+uv sync --group dev
+cp .env.example .env
+```
+
+On Windows PowerShell, replace the last command with:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+## Useful commands
+
+```bash
+# Show the active local configuration
+uv run myassistant status
+
+# Run the API on this computer only
+uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
+
+# Run the test suite
+uv run pytest
+
+# Run tests and report coverage
+uv run pytest --cov
+
+# Check lint and formatting
+uv run ruff check .
+uv run ruff format --check .
+
+# Check backend types
+uv run mypy
+```
+
+## Configuration
+
+Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example` to `.env` for local overrides. The `.env` file is ignored by Git and should never contain values you intend to publish.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MYASSISTANT_ENVIRONMENT` | `development` | Controls development-only API documentation |
+| `MYASSISTANT_LOG_LEVEL` | `INFO` | Application log level |
+| `MYASSISTANT_OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama endpoint |
+| `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Model name to use when the provider is connected |
+| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
+
+The persistence setting makes the current privacy default explicit. `ephemeral` is the only supported value today; local history will be introduced later as an opt-in feature. No conversation storage is implemented in this foundation.
+
+`uv sync` creates or updates `uv.lock` when dependencies are resolved. Commit that file whenever dependencies change so every developer and CI run uses the same resolved versions.
+
+## Local API
+
+Start the API with the command above, then check:
+
+- `http://127.0.0.1:8000/health` for a small health response;
+- `http://127.0.0.1:8000/docs` for the development API reference.
+
+The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls.
+
+## Before opening a pull request
+
+Run the full set of checks:
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+uv run pytest
+```
+
+If you change behavior or configuration, update the README or the relevant guide in the same change.
