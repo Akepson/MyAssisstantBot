@@ -60,9 +60,7 @@ class SameOriginMiddleware:
             ):
                 return False
 
-            hosts = [
-                value for name, value in scope.get("headers", []) if name.lower() == b"host"
-            ]
+            hosts = [value for name, value in scope.get("headers", []) if name.lower() == b"host"]
             if len(hosts) != 1:
                 return False
 
