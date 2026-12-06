@@ -1,6 +1,6 @@
 # Development guide
 
-This guide covers the current Python foundation, local interactive chat, and first read-only API endpoint. Desktop and web development instructions will be added when those applications are introduced.
+This guide covers the Python foundation, local interactive chat, API, and the first same-origin browser client. The browser client is a deliberately small HTML/CSS/JavaScript layer over the existing API; it does not duplicate assistant logic.
 
 ## Requirements
 
@@ -115,6 +115,12 @@ Start the API with the command above, then check:
 
 The model catalogue endpoint is read-only. It returns a provider-neutral model name and optional size, parameter-count, and quantization metadata. The conversation endpoints keep a session registry in process memory, verify that the selected model is installed, and stream start/delta/completion/failure events as Server-Sent Events (SSE). Completed turns are committed to that in-memory session; failed or cancelled turns are not added to model context. Sessions disappear when the API process stops.
 
+### Use the browser client
+
+Start the API with Uvicorn, then open http://127.0.0.1:8000/ in your browser. The page loads the installed model catalogue, creates an ephemeral conversation on the first message, and displays the SSE deltas as they arrive. Choose a different model by starting a new discussion. The Stop button aborts the active fetch request; this is the first browser path for exercising stream cancellation, but it does not replace a dedicated transport-disconnect integration test.
+
+The client is served by the same FastAPI origin under the root and /assets paths. Its messages and conversation identifier live only in page memory: the client does not use localStorage, sessionStorage, cookies, or a separate frontend service. Starting a new discussion deletes the current API session. Closing the page drops the browser-side state; sessions still remain in server memory until explicitly deleted or the API process stops.
+
 Create a conversation:
 
 ```bash
@@ -139,7 +145,7 @@ curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID
 
 Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service level; a full browser/desktop disconnect test remains part of end-to-end API hardening.
 
-The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls. Do not expose the API to a network at this stage.
+The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls. Do not expose the API or browser client to a network at this stage. Same-origin serving avoids a separate CORS configuration for this local prototype; it is not an authentication boundary.
 
 ## Before opening a pull request
 

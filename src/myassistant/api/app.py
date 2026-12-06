@@ -1,6 +1,10 @@
 """FastAPI application factory."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from myassistant import __version__
 from myassistant.api.routes.conversations import router as conversations_router
@@ -12,6 +16,8 @@ from myassistant.application.ports.model_catalog import ModelCatalogProvider
 from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.logging.setup import configure_logging
+
+WEB_DIRECTORY = Path(__file__).resolve().parent.parent / "web"
 
 
 def create_app(
@@ -52,6 +58,17 @@ def create_app(
     application.include_router(health_router)
     application.include_router(models_router)
     application.include_router(conversations_router)
+    application.mount(
+        "/assets",
+        StaticFiles(directory=WEB_DIRECTORY / "assets"),
+        name="web-assets",
+    )
+
+    @application.get("/", include_in_schema=False)
+    def browser_client() -> FileResponse:
+        """Serve the minimal same-origin browser client."""
+        return FileResponse(WEB_DIRECTORY / "index.html")
+
     return application
 
 

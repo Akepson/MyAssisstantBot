@@ -27,7 +27,8 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add a configurable message-count context bound and preserve the first system instruction.
 - [x] Propagate cancellation and map provider errors to safe application errors.
 - [x] Add fake providers and adapter tests so unit tests do not need a running model.
-- [x] Add an interactive CLI chat command that uses the shared application use case.\n- [x] Add a separate provider-neutral model catalogue and local Ollama discovery.
+- [x] Add an interactive CLI chat command that uses the shared application use case.
+- [x] Add a separate provider-neutral model catalogue and local Ollama discovery.
 - [x] Add explicit Conversation and Turn lifecycle entities with completed, failed, and cancelled states.
 - [x] Add a configurable request timeout with a safe failure event.
 - [ ] Add model-aware token budgeting.
@@ -53,11 +54,12 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Add local-client authentication, strict CORS, Host/Origin validation, and request limits.
 - [ ] Keep the local server bound to loopback by default.
 - [x] Add API contract tests for model selection, session lifecycle, context retention, failures, and interrupted turns.
+- [x] Serve an initial same-origin browser chat client from FastAPI without introducing a separate frontend build service.
 - [ ] Verify cancellation through real browser/desktop transport-disconnect scenarios.
 
 **Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
 
-**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. Authentication, strict origin validation, request limits, and full client-disconnect integration tests remain open; keep the API on loopback.
+**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. A first browser client now exercises the model catalogue, ephemeral conversation creation, SSE rendering, session deletion, and fetch cancellation. Authentication, strict origin validation, request limits, and a dedicated transport-disconnect integration test remain open; keep the API on loopback.
 
 ## Phase 4 — Privacy and local data
 
@@ -83,11 +85,14 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 ## Phase 6 — Web application
 
-- [ ] Reuse API contracts and shared UI components.
-- [ ] Add responsive conversation, model, and settings views.
-- [ ] Add keyboard accessibility and clear error states.
-- [ ] Test browser-origin and authentication boundaries.
-- [ ] Document local web usage and the separate remote-access model.
+- [x] Add an initial responsive chat and local-model selection view using the existing API.
+- [x] Add keyboard submission, accessible status feedback, and clear connection/generation errors.
+- [x] Document local browser usage and the separate remote-access model.
+- [ ] Rework the prototype into reusable UI components shared with the desktop client.
+- [ ] Add settings views and richer conversation management.
+- [ ] Test browser-origin and authentication boundaries before supporting non-loopback access.
+
+**Current result:** a lightweight same-origin browser prototype is served directly by FastAPI and consumes the existing model and conversation contracts. It streams SSE deltas, can stop an in-flight request, and keeps browser state in page memory only. A shared component system, settings, and security boundaries remain future work.
 
 **Exit criteria:** the web client uses the same local assistant engine and does not introduce a second implementation of assistant behavior.
 

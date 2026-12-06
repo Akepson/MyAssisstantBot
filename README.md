@@ -6,7 +6,7 @@ MyAssisstantBot is an early stage project to build a capable personal assistant 
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, and ephemeral conversation/SSE API are available; the desktop and web applications are planned, not available yet.
+> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The full desktop application and shared React interface remain planned.
 
 ## What we are building
 
@@ -27,6 +27,7 @@ The repository currently includes:
 - an interactive terminal chat command;
 - a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints;
 - normalized Server-Sent Events for streamed assistant replies;
+- a small responsive browser chat client served by FastAPI, with local model selection and streaming replies;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -93,7 +94,7 @@ uv run mypy
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Then open `http://127.0.0.1:8000/docs` for the development API reference, visit `http://127.0.0.1:8000/health` for its health check, or request `http://127.0.0.1:8000/api/v1/models` to list installed Ollama models as JSON.
+Open `http://127.0.0.1:8000/` for the browser chat client. The API reference is at `http://127.0.0.1:8000/docs`, the health check at `http://127.0.0.1:8000/health`, and installed models are listed as JSON at `http://127.0.0.1:8000/api/v1/models`.
 
 Create an ephemeral conversation with an installed model:
 
@@ -131,7 +132,7 @@ See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 
 ## Privacy defaults
 
-The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. CLI conversations are held in memory for the active process, and API sessions are held in the API process memory; neither is written to disk. Local history and long-term memory will be introduced later as explicit opt-in features.
+The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. CLI conversations are held in memory for the active process, API sessions are held in API process memory, and the browser client keeps visible messages only in the active page; none of these are written to disk or browser storage. Local history and long-term memory will be introduced later as explicit opt-in features.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 
