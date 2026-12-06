@@ -23,9 +23,7 @@ class SameOriginMiddleware:
             await self.app(scope, receive, send)
             return
 
-        origins = [
-            value for name, value in scope.get("headers", []) if name.lower() == b"origin"
-        ]
+        origins = [value for name, value in scope.get("headers", []) if name.lower() == b"origin"]
         if not origins:
             await self.app(scope, receive, send)
             return
