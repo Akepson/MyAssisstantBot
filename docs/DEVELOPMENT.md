@@ -41,8 +41,8 @@ uv run pytest
 uv run pytest --cov
 
 # Check lint and formatting
-uv run ruff check .
-uv run ruff format --check .
+uv run ruff check src tests
+uv run ruff format --check src tests
 
 # Check backend types
 uv run mypy
@@ -78,8 +78,8 @@ The API example binds to loopback. Keep that setting unless you have deliberatel
 Run the full set of checks:
 
 ```bash
-uv run ruff check .
-uv run ruff format --check .
+uv run ruff check src tests
+uv run ruff format --check src tests
 uv run mypy
 uv run pytest
 ```

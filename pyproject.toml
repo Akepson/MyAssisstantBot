@@ -49,6 +49,7 @@ where = ["src"]
 line-length = 100
 src = ["src", "tests"]
 target-version = "py312"
+include = ["src/**/*.py", "tests/**/*.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

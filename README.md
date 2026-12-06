@@ -53,8 +53,8 @@ The current foundation commands do not need Ollama to be running:
 ```bash
 uv run myassistant status
 uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv run ruff check src tests
+uv run ruff format --check src tests
 uv run mypy
 ```
 
