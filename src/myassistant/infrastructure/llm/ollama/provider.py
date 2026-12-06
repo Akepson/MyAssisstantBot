@@ -9,13 +9,53 @@ from ollama import AsyncClient, ResponseError
 from myassistant.application.ports.errors import LLMProviderError
 from myassistant.application.ports.llm_provider import ProviderChunk
 from myassistant.domain.conversations.message import ChatMessage
+from myassistant.domain.models.available_model import AvailableModel
 
 
 class OllamaProvider:
-    """Translate the Ollama Python client into the application's LLM contract."""
+    """Translate the Ollama Python client into application-owned contracts."""
 
     def __init__(self, host: str, client: AsyncClient | None = None) -> None:
         self._client = client or AsyncClient(host=host)
+
+    async def list_models(self) -> tuple[AvailableModel, ...]:
+        """Discover models installed in the configured Ollama instance."""
+        try:
+            response = await self._client.list()
+        except asyncio.CancelledError:
+            raise
+        except ResponseError as exc:
+            raise LLMProviderError(
+                code="provider_error",
+                public_message="Ollama returned an error while listing installed models.",
+            ) from exc
+        except Exception as exc:
+            raise LLMProviderError(
+                code="provider_unavailable",
+                public_message=(
+                    "Could not connect to Ollama. Make sure it is running and try again."
+                ),
+            ) from exc
+
+        available: list[AvailableModel] = []
+        for model in response.models:
+            name = model.model
+            if not name:
+                continue
+
+            details = model.details
+            available.append(
+                AvailableModel(
+                    name=name,
+                    size_bytes=int(model.size) if model.size is not None else None,
+                    parameter_size=details.parameter_size if details is not None else None,
+                    quantization_level=(
+                        details.quantization_level if details is not None else None
+                    ),
+                )
+            )
+
+        return tuple(sorted(available, key=lambda item: item.name.casefold()))
 
     async def stream_chat(
         self,

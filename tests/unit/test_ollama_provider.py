@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Mapping
+from dataclasses import dataclass
 from typing import Any, cast
 
 from ollama import AsyncClient, ResponseError
@@ -11,6 +12,24 @@ from myassistant.domain.conversations.message import ChatMessage, MessageRole
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 
 
+@dataclass(frozen=True)
+class FakeModelDetails:
+    parameter_size: str | None = None
+    quantization_level: str | None = None
+
+
+@dataclass(frozen=True)
+class FakeInstalledModel:
+    model: str | None
+    size: int | None = None
+    details: FakeModelDetails | None = None
+
+
+@dataclass(frozen=True)
+class FakeListResponse:
+    models: tuple[FakeInstalledModel, ...]
+
+
 class FakeOllamaClient:
     """Mimic the small part of AsyncClient used by the adapter."""
 
@@ -18,11 +37,18 @@ class FakeOllamaClient:
         self,
         content: tuple[str, ...] = (),
         error: Exception | None = None,
+        models: tuple[FakeInstalledModel, ...] = (),
     ) -> None:
         self.content = content
         self.error = error
+        self.models = models
         self.request_model: str | None = None
         self.request_messages: list[Mapping[str, Any]] = []
+
+    async def list(self) -> FakeListResponse:
+        if self.error is not None:
+            raise self.error
+        return FakeListResponse(models=self.models)
 
     async def chat(
         self,
@@ -70,6 +96,60 @@ def test_ollama_adapter_maps_stream_chunks_and_messages() -> None:
         {"role": "system", "content": "Be helpful."},
         {"role": "user", "content": "Say hello."},
     ]
+
+
+def test_ollama_adapter_lists_models_in_a_stable_order() -> None:
+    fake_client = FakeOllamaClient(
+        models=(
+            FakeInstalledModel(
+                model="zeta:latest",
+                size=2_000_000,
+                details=FakeModelDetails(
+                    parameter_size="3B",
+                    quantization_level="Q4_K_M",
+                ),
+            ),
+            FakeInstalledModel(model="alpha:latest", size=1_000_000),
+            FakeInstalledModel(model=None),
+        )
+    )
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    models = asyncio.run(provider.list_models())
+
+    assert [model.name for model in models] == ["alpha:latest", "zeta:latest"]
+    assert models[0].size_bytes == 1_000_000
+    assert models[1].size_bytes == 2_000_000
+    assert models[1].parameter_size == "3B"
+    assert models[1].quantization_level == "Q4_K_M"
+
+
+def test_ollama_adapter_returns_an_empty_tuple_when_no_models_are_installed() -> None:
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, FakeOllamaClient()),
+    )
+
+    assert asyncio.run(provider.list_models()) == ()
+
+
+def test_model_list_connection_error_is_safe() -> None:
+    fake_client = FakeOllamaClient(error=RuntimeError("private connection detail"))
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    try:
+        asyncio.run(provider.list_models())
+    except LLMProviderError as exc:
+        assert exc.code == "provider_unavailable"
+        assert "private connection detail" not in exc.public_message
+    else:
+        raise AssertionError("A connection problem should be reported.")
 
 
 def test_missing_model_has_a_helpful_error_message() -> None:
