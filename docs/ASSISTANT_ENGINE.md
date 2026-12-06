@@ -121,11 +121,25 @@ uv run mypy
 
 A live local-model smoke test is still useful before a release, but it is not part of the fast CI test suite.
 
+## Model management
+
+Model discovery is a separate capability from chat streaming. The `ModelCatalogProvider` protocol returns immutable, provider-neutral `AvailableModel` records. The Ollama adapter implements it using the local model-list operation.
+
+Use these commands to inspect the local runtime:
+
+```bash
+uv run myassistant doctor
+uv run myassistant models
+```
+
+The `doctor` command verifies that Ollama can answer a model-list request and checks whether the configured default model is installed. The `models` command lists installed model names and available metadata. The `chat` command checks that the chosen model is installed before opening the conversation.
+
+Model downloads are intentionally not automatic. Install a model yourself with `ollama pull <model>`; see [MODEL_MANAGEMENT.md](./MODEL_MANAGEMENT.md) for details.
+
 ## Next steps
 
 The next engine increments are:
 
-1. model discovery and provider health checks;
-2. exercise cancellation through real API client disconnects;
-3. provider-aware context budgeting;
-4. expose conversation lifecycle and stream events through the API.
+1. exercise cancellation through real API client disconnects;
+2. provider-aware context budgeting;
+3. expose conversation lifecycle, model catalogue, and stream events through the API.

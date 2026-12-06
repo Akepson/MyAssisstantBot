@@ -23,7 +23,7 @@ The repository currently includes:
 - a Python package under `src/myassistant`;
 - validated settings loaded from environment variables;
 - a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
-- an asynchronous Ollama adapter;
+- an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
 - a minimal FastAPI application and health endpoint;
 - unit and API tests;
@@ -50,9 +50,16 @@ cp .env.example .env
 
 On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`.
 
-### Start a local chat
+### Check Ollama and installed models
 
-Make sure Ollama is running and pull the configured default model (the default is `llama3.2`):
+Make sure Ollama is installed and running. Check the connection and the configured default model:
+
+```bash
+uv run myassistant doctor
+uv run myassistant models
+```
+
+The default model is `llama3.2`. Install it when it is missing, then start a local chat:
 
 ```bash
 ollama pull llama3.2
@@ -113,6 +120,7 @@ Keep `.env`, databases, model data, logs, and personal documents out of Git. The
 
 - [Architecture](docs/ARCHITECTURE.md) — how the pieces fit together and the boundaries between them.
 - [Assistant engine](docs/ASSISTANT_ENGINE.md) — provider abstraction, streaming events, context selection, and CLI usage.
+- [Model management](docs/MODEL_MANAGEMENT.md) — installed-model discovery, local health checks, and model selection.
 - [Roadmap](docs/ROADMAP.md) — the planned delivery phases and their acceptance criteria.
 - [Delivery plan](docs/DELIVERY_PLAN.md) — realistic milestones for a 10–15 hour weekly schedule.
 - [Development guide](docs/DEVELOPMENT.md) — environment setup and everyday commands.

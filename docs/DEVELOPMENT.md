@@ -26,9 +26,23 @@ On Windows PowerShell, replace the last command with:
 Copy-Item .env.example .env
 ```
 
+## Check Ollama and installed models
+
+Make sure Ollama is running, then inspect the local model catalogue and the configured default:
+
+```bash
+uv run myassistant doctor
+uv run myassistant models
+```
+
+If the default model is missing, pull it with the Ollama CLI (the default is `llama3.2`):
+
+```bash
+ollama pull llama3.2
+```
+
 ## Start a local chat
 
-Make sure Ollama is running and pull the model configured in `.env` (the default is `llama3.2`):
 
 ```bash
 ollama pull llama3.2
@@ -48,6 +62,12 @@ Use `/exit` or `/quit` to leave the chat. The current CLI stores conversation co
 ```bash
 # Show the active local configuration
 uv run myassistant status
+
+# Check Ollama connectivity and the configured default model
+uv run myassistant doctor
+
+# List locally installed models
+uv run myassistant models
 
 # Run the API on this computer only
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000

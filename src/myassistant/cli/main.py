@@ -1,6 +1,7 @@
 """Command-line entry point."""
 
 import asyncio
+from collections.abc import Sequence
 
 import typer
 
@@ -12,9 +13,12 @@ from myassistant.application.conversations.events import (
     StreamStarted,
 )
 from myassistant.application.conversations.stream_reply import StreamAssistantReply
-from myassistant.config.settings import get_settings
+from myassistant.application.models.list_available_models import ListAvailableModels
+from myassistant.application.ports.errors import LLMProviderError
+from myassistant.config.settings import Settings, get_settings
 from myassistant.domain.conversations.conversation import Conversation
 from myassistant.domain.conversations.message import ChatMessage, MessageRole
+from myassistant.domain.models.available_model import AvailableModel
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.logging.setup import configure_logging
 
@@ -28,6 +32,41 @@ app = typer.Typer(
 @app.callback()
 def cli() -> None:
     """Manage the local MyAssisstantBot installation."""
+
+
+def _model_key(name: str) -> str:
+    """Normalize an omitted Ollama tag to its default 'latest' tag."""
+    normalized = name.strip()
+    return normalized if ":" in normalized else f"{normalized}:latest"
+
+
+def _model_is_installed(model_name: str, models: Sequence[AvailableModel]) -> bool:
+    """Compare model names while respecting Ollama's implicit latest tag."""
+    target = _model_key(model_name).casefold()
+    return any(_model_key(model.name).casefold() == target for model in models)
+
+
+def _format_model_size(size_bytes: int | None) -> str:
+    """Format a model size without requiring a third-party display library."""
+    if size_bytes is None:
+        return "size unknown"
+
+    size = float(size_bytes)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if size < 1024 or unit == "TiB":
+            return f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size_bytes} B"
+
+
+def _discover_models(settings: Settings) -> tuple[AvailableModel, ...]:
+    """Fetch installed model metadata and present provider errors consistently."""
+    provider = OllamaProvider(host=settings.ollama_host)
+    try:
+        return asyncio.run(ListAvailableModels(provider).execute())
+    except LLMProviderError as exc:
+        typer.echo(f"Ollama is unavailable: {exc.public_message}", err=True)
+        raise typer.Exit(code=1) from exc
 
 
 @app.command()
@@ -44,6 +83,50 @@ def status() -> None:
     typer.echo("This foundation does not write conversation content to disk.")
 
 
+@app.command("models")
+def list_models() -> None:
+    """List models installed in the configured Ollama instance."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    models = _discover_models(settings)
+
+    if not models:
+        typer.echo("Ollama is running, but no models are installed.")
+        typer.echo(f"Install the default model with: ollama pull {settings.default_model}")
+        return
+
+    typer.echo(f"Models installed in Ollama ({len(models)}):")
+    for model in models:
+        default_marker = " (default)" if _model_is_installed(settings.default_model, [model]) else ""
+        typer.echo(f"- {model.name}{default_marker} — {_format_model_size(model.size_bytes)}")
+        if model.parameter_size or model.quantization_level:
+            details = " / ".join(
+                value
+                for value in (model.parameter_size, model.quantization_level)
+                if value is not None
+            )
+            typer.echo(f"  {details}")
+
+
+@app.command()
+def doctor() -> None:
+    """Check Ollama connectivity and whether the configured default model is installed."""
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    models = _discover_models(settings)
+
+    typer.echo(f"Ollama: available ({settings.ollama_host})")
+    typer.echo(f"Installed models: {len(models)}")
+
+    if _model_is_installed(settings.default_model, models):
+        typer.echo(f"Default model: {settings.default_model} is installed")
+        return
+
+    typer.echo(f"Default model: {settings.default_model} is missing")
+    typer.echo(f"Install it with: ollama pull {settings.default_model}")
+    raise typer.Exit(code=1)
+
+
 @app.command()
 def chat(
     model: str = typer.Option(
@@ -57,6 +140,15 @@ def chat(
     settings = get_settings()
     configure_logging(settings.log_level)
     selected_model = model.strip() or settings.default_model
+
+    models = _discover_models(settings)
+    if not _model_is_installed(selected_model, models):
+        typer.echo(
+            f"Model '{selected_model}' is not installed. "
+            f"Install it with: ollama pull {selected_model}",
+            err=True,
+        )
+        raise typer.Exit(code=1)
 
     typer.echo(f"MyAssisstantBot is ready ({selected_model}).")
     typer.echo("Your conversation stays in memory for this session only.")

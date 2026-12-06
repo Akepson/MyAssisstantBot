@@ -27,12 +27,12 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add a configurable message-count context bound and preserve the first system instruction.
 - [x] Propagate cancellation and map provider errors to safe application errors.
 - [x] Add fake providers and adapter tests so unit tests do not need a running model.
-- [x] Add an interactive CLI chat command that uses the shared application use case.
+- [x] Add an interactive CLI chat command that uses the shared application use case.\n- [x] Add a separate provider-neutral model catalogue and local Ollama discovery.
 - [x] Add explicit Conversation and Turn lifecycle entities with completed, failed, and cancelled states.
 - [x] Add a configurable request timeout with a safe failure event.
 - [ ] Add model-aware token budgeting.
 
-**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. Token-aware budgeting remains follow-up work. Conversation and Turn lifecycle state, timeout, cancellation, and provider error behavior are covered by unit tests.
+**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, interactive CLI, and read-only installed-model catalogue are implemented and covered by tests. Token-aware budgeting remains follow-up work. Conversation and Turn lifecycle state, timeout, cancellation, provider errors, and model discovery are covered by unit tests.
 
 ## Phase 2 — Conversation lifecycle
 
@@ -47,7 +47,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 ## Phase 3 — Local API
 
-- [ ] Build FastAPI routes around application use cases.
+- [ ] Build FastAPI routes around application use cases, including the installed-model catalogue.
 - [ ] Version public routes under `/api/v1`.
 - [ ] Implement normalized Server-Sent Events.
 - [ ] Add local-client authentication, strict CORS, Host/Origin validation, and request limits.

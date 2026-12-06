@@ -151,9 +151,9 @@ The layout will grow only as real responsibilities appear. Avoid creating empty 
 
 Define an application-owned `LLMProvider` port. The first adapter will use Ollama. A future provider must be addable without changing conversation rules.
 
-The port should cover model discovery, streaming chat, embeddings where supported, and provider health. Provider-specific responses must be converted into application-owned types.
+Keep streaming chat behind the application-owned `LLMProvider` protocol. Model discovery is a separate capability: `ModelCatalogProvider` returns application-owned `AvailableModel` values and does not expose Ollama SDK types. The first implementation uses Ollama's asynchronous list operation. The CLI `models` and `doctor` commands use this catalogue, and `chat` checks that the requested model is installed before starting a turn.
 
-The first engine slice is implemented under `domain/conversations`, `application/conversations`, and `infrastructure/llm/ollama`. It includes an immutable `ChatMessage` value, an application-owned `LLMProvider` protocol, an async `OllamaProvider` adapter, and the `StreamAssistantReply` use case. The terminal client uses the same use case; the desktop, web, and API integrations will follow later. See [ASSISTANT_ENGINE.md](./ASSISTANT_ENGINE.md) for the implemented event contract and current limitations.
+The first engine slice is implemented under `domain/conversations`, `domain/models`, `application/conversations`, `application/models`, and `infrastructure/llm/ollama`. It includes an immutable `ChatMessage` value, an application-owned `LLMProvider` protocol, an async `OllamaProvider` adapter, and the `StreamAssistantReply` use case. The terminal client uses the same use case; the desktop, web, and API integrations will follow later. See [ASSISTANT_ENGINE.md](./ASSISTANT_ENGINE.md) for the implemented event contract and current limitations.
 
 The conversation flow should emit normalized events such as:
 
