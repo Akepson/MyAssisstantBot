@@ -68,9 +68,7 @@ def _create_app(
 def test_create_conversation_and_stream_multiple_messages() -> None:
     llm = FakeLLMProvider()
     application = _create_app(
-        model_catalog_provider=FakeModelCatalog(
-            (AvailableModel(name="llama3.2:latest"),)
-        ),
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
         llm_provider=llm,
     )
 
@@ -120,9 +118,7 @@ def test_create_conversation_and_stream_multiple_messages() -> None:
 
 def test_create_conversation_rejects_a_model_that_is_not_installed() -> None:
     application = _create_app(
-        model_catalog_provider=FakeModelCatalog(
-            (AvailableModel(name="qwen2.5:latest"),)
-        ),
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="qwen2.5:latest"),)),
         llm_provider=FakeLLMProvider(),
     )
 
@@ -163,9 +159,7 @@ def test_create_conversation_maps_catalogue_unavailability_to_503() -> None:
 
 def test_message_for_unknown_conversation_returns_404() -> None:
     application = _create_app(
-        model_catalog_provider=FakeModelCatalog(
-            (AvailableModel(name="llama3.2:latest"),)
-        ),
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
         llm_provider=FakeLLMProvider(),
     )
 
@@ -193,9 +187,7 @@ def test_failed_model_turn_is_not_committed_to_conversation_history() -> None:
         ),
     )
     application = _create_app(
-        model_catalog_provider=FakeModelCatalog(
-            (AvailableModel(name="llama3.2:latest"),)
-        ),
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
         llm_provider=llm,
     )
     service = application.state.conversation_service
@@ -222,9 +214,7 @@ def test_failed_model_turn_is_not_committed_to_conversation_history() -> None:
 
 def test_delete_conversation_removes_the_ephemeral_session() -> None:
     application = _create_app(
-        model_catalog_provider=FakeModelCatalog(
-            (AvailableModel(name="llama3.2:latest"),)
-        ),
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
         llm_provider=FakeLLMProvider(),
     )
 
@@ -248,9 +238,7 @@ def test_delete_conversation_removes_the_ephemeral_session() -> None:
 
 def test_second_message_is_rejected_while_a_turn_is_active() -> None:
     application = _create_app(
-        model_catalog_provider=FakeModelCatalog(
-            (AvailableModel(name="llama3.2:latest"),)
-        ),
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
         llm_provider=FakeLLMProvider(),
     )
     service = application.state.conversation_service
