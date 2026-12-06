@@ -118,9 +118,7 @@ async def _run_chat(
                 print(event.content, end="", flush=True)
             elif isinstance(event, StreamCompleted):
                 print("\n", flush=True)
-                messages.append(
-                    ChatMessage(role=MessageRole.ASSISTANT, content=event.content)
-                )
+                messages.append(ChatMessage(role=MessageRole.ASSISTANT, content=event.content))
                 response_completed = True
             elif isinstance(event, StreamFailed):
                 print(f"\nMyAssisstantBot: {event.message}\n", flush=True)

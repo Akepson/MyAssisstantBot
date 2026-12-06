@@ -25,8 +25,7 @@ class OllamaProvider:
     ) -> AsyncIterator[ProviderChunk]:
         """Stream text fragments from Ollama without leaking SDK objects."""
         payload: list[dict[str, Any]] = [
-            {"role": message.role.value, "content": message.content}
-            for message in messages
+            {"role": message.role.value, "content": message.content} for message in messages
         ]
 
         try:

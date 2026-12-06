@@ -30,7 +30,6 @@ def test_local_persistence_is_not_enabled_by_accident() -> None:
         Settings(_env_file=None, persistence_mode="local")
 
 
-
 def test_context_window_can_be_configured_with_safe_bounds() -> None:
     settings = Settings(_env_file=None, max_context_messages=24)
 
