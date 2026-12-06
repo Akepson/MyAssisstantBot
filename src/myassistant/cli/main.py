@@ -155,8 +155,7 @@ def chat(
 
     typer.echo(f"MyAssisstantBot is ready ({selected_model}).")
     typer.echo("Your conversation stays in memory for this session only.")
-    typer.echo("Type /exit or /quit to leave.
-")
+    typer.echo("Type /exit or /quit to leave.\n")
 
     try:
         asyncio.run(
@@ -168,8 +167,7 @@ def chat(
             )
         )
     except KeyboardInterrupt:
-        typer.echo("
-Session ended.")
+        typer.echo("\nSession ended.")
 
 
 async def _run_chat(
@@ -197,8 +195,7 @@ async def _run_chat(
         try:
             user_input = input("You: ").strip()
         except EOFError:
-            typer.echo("
-Session ended.")
+            typer.echo("\nSession ended.")
             return
 
         if not user_input:
