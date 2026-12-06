@@ -46,6 +46,7 @@ def test_request_timeout_can_be_configured() -> None:
 
     assert settings.request_timeout_seconds == 90
 
+
 def test_request_timeout_must_be_positive() -> None:
     with pytest.raises(ValidationError, match="request_timeout_seconds"):
         Settings(_env_file=None, request_timeout_seconds=0)

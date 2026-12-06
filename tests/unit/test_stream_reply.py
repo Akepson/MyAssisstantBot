@@ -192,6 +192,7 @@ def test_request_timeout_is_reported_as_a_safe_event() -> None:
         message="The model took too long to respond. Try again or choose a smaller model.",
     )
 
+
 def test_request_timeout_must_be_positive() -> None:
     with pytest.raises(ValueError, match="request_timeout_seconds"):
         StreamAssistantReply(FakeLLMProvider(), request_timeout_seconds=0)
