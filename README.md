@@ -2,7 +2,7 @@
 
 **A personal AI assistant that runs on your terms.**
 
-MyAssisstantBot is an early-stage project to build a capable personal assistant around local models and tools you control. The goal is to make the same assistant available from a desktop app, a web interface, and the command line—without building three separate brains.
+MyAssisstantBot is an early stage project to build a capable personal assistant around local models and tools you control. The goal is to make the same assistant available from a desktop app, a web interface, and the command line without building three separate brains.
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
