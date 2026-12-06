@@ -32,7 +32,7 @@ class FakeModelCatalog:
 def _request_models(application: FastAPI) -> tuple[int, dict[str, object]]:
     async def request() -> tuple[int, dict[str, object]]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             response = await client.get("/api/v1/models")
         return response.status_code, response.json()
 

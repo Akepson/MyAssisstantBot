@@ -11,6 +11,9 @@ Include the affected component, the conditions needed to reproduce the issue, it
 ## Current security boundaries
 
 - The intended default is a local service bound to `127.0.0.1`.
+- The API accepts only `127.0.0.1` and `localhost` Host values.
+- State-changing browser requests carrying an `Origin` header must match the request origin; cross-origin and `null` origins are rejected.
+- Requests without an `Origin` header remain supported for local command-line clients. This is not authentication and assumes the API remains bound to loopback.
 - Remote access is not a supported production feature yet.
 - Conversation persistence is intended to be opt-in; the current foundation does not store conversations.
 - Tool execution and arbitrary command execution are not implemented.

@@ -145,7 +145,7 @@ curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID
 
 Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service level; a full browser/desktop disconnect test remains part of end-to-end API hardening.
 
-The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls. Do not expose the API or browser client to a network at this stage. Same-origin serving avoids a separate CORS configuration for this local prototype; it is not an authentication boundary.
+The API example binds to loopback. The app accepts Host values for 127.0.0.1 and localhost, rejects other Host values, and rejects cross-origin POST, PUT, PATCH, and DELETE requests. Same-origin browser requests continue to work. Requests without an Origin header are accepted for local command-line clients such as curl; this behavior is not authentication. Keep the loopback bind and do not expose the API or browser client to a network at this stage.
 
 ## Before opening a pull request
 

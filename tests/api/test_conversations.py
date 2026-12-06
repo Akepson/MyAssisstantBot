@@ -74,7 +74,7 @@ def test_create_conversation_and_stream_multiple_messages() -> None:
 
     async def run() -> tuple[dict[str, object], str, str]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             created = await client.post("/api/v1/conversations", json={})
             assert created.status_code == 201
             conversation = created.json()
@@ -124,7 +124,7 @@ def test_create_conversation_rejects_a_model_that_is_not_installed() -> None:
 
     async def run() -> tuple[int, dict[str, object]]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             response = await client.post("/api/v1/conversations", json={"model": "llama3.2"})
         return response.status_code, response.json()
 
@@ -147,7 +147,7 @@ def test_create_conversation_maps_catalogue_unavailability_to_503() -> None:
 
     async def run() -> tuple[int, dict[str, object]]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             response = await client.post("/api/v1/conversations", json={})
         return response.status_code, response.json()
 
@@ -165,7 +165,7 @@ def test_message_for_unknown_conversation_returns_404() -> None:
 
     async def run() -> tuple[int, dict[str, object]]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             response = await client.post(
                 f"/api/v1/conversations/{uuid4()}/messages",
                 json={"content": "Hello"},
@@ -194,7 +194,7 @@ def test_failed_model_turn_is_not_committed_to_conversation_history() -> None:
 
     async def run() -> tuple[str, int, str]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             created = await client.post("/api/v1/conversations", json={})
             conversation_id = created.json()["id"]
             response = await client.post(
@@ -220,7 +220,7 @@ def test_delete_conversation_removes_the_ephemeral_session() -> None:
 
     async def run() -> tuple[int, int]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             created = await client.post("/api/v1/conversations", json={})
             conversation_id = created.json()["id"]
             deleted = await client.delete(f"/api/v1/conversations/{conversation_id}")
@@ -245,7 +245,7 @@ def test_second_message_is_rejected_while_a_turn_is_active() -> None:
 
     async def run() -> tuple[int, str]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             created = await client.post("/api/v1/conversations", json={})
             conversation_id = UUID(created.json()["id"])
             service.stream_reply(conversation_id=conversation_id, content="Still working")

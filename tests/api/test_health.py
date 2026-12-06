@@ -10,7 +10,7 @@ from myassistant.api.app import app
 def test_health_endpoint_returns_minimal_status() -> None:
     async def request_health() -> dict[str, object]:
         transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             response = await client.get("/health")
         assert response.status_code == 200
         return response.json()

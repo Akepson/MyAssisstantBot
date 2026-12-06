@@ -5,11 +5,13 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from myassistant import __version__
 from myassistant.api.routes.conversations import router as conversations_router
 from myassistant.api.routes.health import router as health_router
 from myassistant.api.routes.models import router as models_router
+from myassistant.api.security import SameOriginMiddleware
 from myassistant.application.conversations.session_service import ConversationSessionService
 from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
@@ -18,6 +20,7 @@ from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.logging.setup import configure_logging
 
 WEB_DIRECTORY = Path(__file__).resolve().parent.parent / "web"
+LOCAL_ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
 
 def create_app(
@@ -41,6 +44,11 @@ def create_app(
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+    )
+    application.add_middleware(SameOriginMiddleware)
+    application.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=LOCAL_ALLOWED_HOSTS,
     )
     ollama_provider = OllamaProvider(host=active_settings.ollama_host)
     catalog_provider = (

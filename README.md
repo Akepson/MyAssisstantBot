@@ -114,7 +114,7 @@ curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messa
 
 The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete an in-memory conversation with `DELETE /api/v1/conversations/{id}`. Sessions and messages are held only in the API process memory and disappear when it stops.
 
-The API binds to loopback in this example. Do not expose it to your network or the Internet until remote access has authentication, TLS, and an explicit security review.
+The API binds to loopback in this example. It also rejects untrusted Host headers and cross-origin state-changing browser requests. These checks are not authentication; requests without an Origin header remain available for local command-line clients. Do not expose the API to your network or the Internet until remote access has authentication, TLS, and an explicit security review.
 
 ## Configuration
 

@@ -13,7 +13,7 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
 
     async def fetch_resources() -> tuple[Response, Response, Response]:
         transport = ASGITransport(app=application)
-        async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
             page = await client.get("/")
             stylesheet = await client.get("/assets/app.css")
             script = await client.get("/assets/app.js")
