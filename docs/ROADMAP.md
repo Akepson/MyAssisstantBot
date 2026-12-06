@@ -1,95 +1,109 @@
 # Roadmap — MyAssisstantBot
 
-Cette feuille de route suit l'architecture local-first décrite dans [ARCHITECTURE.md](./ARCHITECTURE.md). Les phases sont séquentielles par dépendance, mais certaines tâches de documentation et d'interface peuvent se dérouler en parallèle.
+This roadmap follows the local-first design in [ARCHITECTURE.md](./ARCHITECTURE.md). The phases are ordered by dependency. Some documentation and interface work can overlap, but a phase only closes when its acceptance checks are met.
 
-## Phase 0 — Fondation du dépôt
+For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLAN.md](./DELIVERY_PLAN.md).
 
-- [ ] Ajouter un package Python sous `src/myassistant`.
-- [ ] Déplacer progressivement la logique actuellement située dans `MyBot.py`, sans casser le prototype.
-- [ ] Déclarer le projet dans `pyproject.toml` et générer un `uv.lock`.
-- [ ] Ajouter une configuration typée et une validation au démarrage.
-- [ ] Ajouter un logging structuré avec redaction et sans prompts/réponses.
-- [ ] Ajouter Ruff, contrôle de types, pytest et GitHub Actions.
-- [ ] Ajouter `.gitignore`, exemple de configuration sans secret et guide de développement.
-- [ ] Garder `MyBot.py` comme point d'entrée de compatibilité jusqu'à la migration du CLI.
+## Phase 0 — Repository foundation
 
-**Sortie attendue :** package installable, contrôles locaux reproductibles, CI verte, prototype toujours lançable.
+- [x] Add a Python package under `src/myassistant`.
+- [x] Declare the project in `pyproject.toml`.
+- [x] Add typed settings and startup validation.
+- [x] Add a minimal logging setup that does not log conversation content.
+- [x] Add Ruff, mypy, pytest, and GitHub Actions.
+- [x] Add `.gitignore`, a safe environment example, and a development guide.
+- [x] Keep the original `MyBot.py` prototype intact during the migration.
+- [ ] Generate and commit `uv.lock` so local development and CI use the same resolved dependency set.
+- [ ] Run the setup instructions on the primary development machine and record any OS-specific notes.
 
-## Phase 1 — Moteur conversationnel indépendant
+**Current result:** the Python package, CLI status command, FastAPI health endpoint, and initial tests are in place. GitHub Actions has passed on Python 3.12, 3.13, 3.14, and 3.15. The lockfile and a developer-machine smoke test are still part of foundation close-out.
 
-- [ ] Créer les entités Conversation, Message et Turn.
-- [ ] Définir le port `LLMProvider`.
-- [ ] Implémenter `OllamaProvider` derrière ce port.
-- [ ] Normaliser les événements de streaming.
-- [ ] Ajouter limites de contexte, timeout, annulation et erreurs typées.
-- [ ] Ajouter un faux provider pour les tests.
+## Phase 1 — Assistant engine and provider boundary
 
-**Sortie attendue :** moteur testé sans serveur Ollama réel.
+- [ ] Define conversation, message, and turn domain types.
+- [ ] Define the application-owned `LLMProvider` port.
+- [ ] Implement the Ollama adapter behind that port.
+- [ ] Normalize provider output into typed application events.
+- [ ] Add bounded context, timeouts, cancellation, and typed errors.
+- [ ] Add a fake provider so unit tests do not need a running model.
 
-## Phase 2 — Stockage et confidentialité
+**Exit criteria:** the core conversation flow is testable without Ollama and can stream a response through a stable provider interface.
 
-- [ ] Définir le mode éphémère comme valeur par défaut.
-- [ ] Créer les tables et migrations pour l'historique opt-in.
-- [ ] Ajouter activation/désactivation de la persistance.
-- [ ] Implémenter export, suppression d'une session et purge globale.
-- [ ] Concevoir la mémoire long terme comme un module séparé, désactivé par défaut.
+## Phase 2 — Conversation lifecycle
 
-**Sortie attendue :** données maîtrisées et testées, sans sauvegarde implicite.
+- [ ] Implement session creation and turn lifecycle.
+- [ ] Handle partial output, interrupted turns, retries, and provider failures.
+- [ ] Add context-window budgeting and a documented trimming strategy.
+- [ ] Add deterministic tests for streaming order and cancellation.
+- [ ] Keep CLI behavior on the shared application layer.
 
-## Phase 3 — API locale
+**Exit criteria:** a conversation behaves consistently across turns, including when a model request fails or is cancelled.
 
-- [ ] Construire FastAPI autour des cas d'usage.
-- [ ] Versionner les routes sous `/api/v1`.
-- [ ] Exposer le streaming SSE et les événements typés.
-- [ ] Ajouter jeton local, CORS strict, validation Host/origin et limites de débit.
-- [ ] Lier le serveur à loopback en mode local.
-- [ ] Ajouter tests API, contrats et scénarios de déconnexion.
+## Phase 3 — Local API
 
-**Sortie attendue :** API stable consommable par plusieurs interfaces.
+- [ ] Build FastAPI routes around application use cases.
+- [ ] Version public routes under `/api/v1`.
+- [ ] Implement normalized Server-Sent Events.
+- [ ] Add local-client authentication, strict CORS, Host/Origin validation, and request limits.
+- [ ] Keep the local server bound to loopback by default.
+- [ ] Add API contract tests and client-disconnection scenarios.
 
-## Phase 4 — CLI et desktop
+**Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
 
-- [ ] Remplacer l'accès direct au provider depuis le CLI par les cas d'usage communs.
-- [ ] Construire une interface React/TypeScript.
-- [ ] Intégrer la coquille Tauri 2.
-- [ ] Superviser le cycle de vie du backend Python.
-- [ ] Prévoir logs de diagnostic expurgés et arrêt propre.
-- [ ] Préparer les packages installables pour les systèmes ciblés.
+## Phase 4 — Privacy and local data
 
-**Sortie attendue :** application desktop locale avec streaming et configuration.
+- [ ] Keep ephemeral sessions as the default behavior.
+- [ ] Add SQLite models and Alembic migrations for opt-in local history.
+- [ ] Add clear controls for enabling and disabling persistence.
+- [ ] Implement export, per-conversation deletion, and full data purge.
+- [ ] Define long-term memory separately from raw chat history.
+- [ ] Add tests proving that disabled persistence does not write conversation content.
 
-## Phase 5 — Web
+**Exit criteria:** users can understand what is stored, choose whether to store it, export it, and remove it.
 
-- [ ] Réutiliser les composants et contrats du desktop.
-- [ ] Ajouter gestion des sessions, conversations, préférences et erreurs.
-- [ ] Ajouter accessibilité clavier et responsive design.
-- [ ] Tester les origines, permissions et flux d'authentification.
-- [ ] Documenter le mode local puis le futur mode distant.
+## Phase 5 — Desktop application
 
-**Sortie attendue :** web app qui utilise la même API et le même moteur.
+- [ ] Build the shared React and TypeScript interface.
+- [ ] Integrate the Tauri 2 desktop shell.
+- [ ] Manage the lifecycle of the local Python backend.
+- [ ] Add connection status, model selection, conversation UI, and settings.
+- [ ] Provide redacted diagnostics and graceful shutdown.
+- [ ] Package and test on the first supported desktop operating system.
 
-## Phase 6 — Capacités avancées
+**Exit criteria:** a user can install and run the local desktop app, chat with a local model, and manage privacy settings.
 
-- [ ] Registre d'outils avec schémas, permissions, limites et confirmations.
-- [ ] Intégration fichiers dans des répertoires autorisés.
-- [ ] Mémoire long terme explicite, avec provenance et suppression.
-- [ ] Recherche documentaire / RAG local après validation du modèle de données.
-- [ ] Voix : transcription et synthèse via adaptateurs interchangeables.
-- [ ] Automatisations limitées, auditables et désactivées par défaut.
+## Phase 6 — Web application
 
-**Sortie attendue :** assistant capable d'agir avec des garde-fous.
+- [ ] Reuse API contracts and shared UI components.
+- [ ] Add responsive conversation, model, and settings views.
+- [ ] Add keyboard accessibility and clear error states.
+- [ ] Test browser-origin and authentication boundaries.
+- [ ] Document local web usage and the separate remote-access model.
 
-## Phase 7 — Durcissement et distribution
+**Exit criteria:** the web client uses the same local assistant engine and does not introduce a second implementation of assistant behavior.
 
-- [ ] Modèle de menace et revue OWASP.
-- [ ] Tests de sécurité et dépendances.
-- [ ] Sauvegarde/restauration de la mémoire locale.
-- [ ] Mécanisme de mise à jour signé.
-- [ ] Mode distant via TLS et authentification forte, après appairage explicite.
-- [ ] Guides d'installation, migration, confidentialité et dépannage.
+## Phase 7 — Advanced assistant capabilities
 
-**Sortie attendue :** produit distribuable, maintenable et documenté.
+- [ ] Add a tool registry with schemas, permissions, limits, and confirmations.
+- [ ] Add controlled file access to user-approved directories.
+- [ ] Implement explicit long-term memory with provenance and deletion.
+- [ ] Add local document search and retrieval after the data lifecycle is stable.
+- [ ] Add speech-to-text and text-to-speech through replaceable adapters.
+- [ ] Add auditable automations that are disabled until configured.
 
-## Règle de livraison
+**Exit criteria:** the assistant can use selected tools safely, explain the permissions involved, and recover cleanly from tool failures.
 
-Chaque phase se termine par une pull request ciblée, une CI verte, une note de changement et une mise à jour de la documentation. Ne pas ajouter une fonctionnalité avancée pour compenser une fondation non testée.
+## Phase 8 — Hardening and distribution
+
+- [ ] Complete a threat model and security review.
+- [ ] Add dependency and application security checks.
+- [ ] Add backup and restore for user-approved local data.
+- [ ] Design a signed update process.
+- [ ] Add remote access only with TLS, strong authentication, explicit pairing, and revocation.
+- [ ] Publish installation, upgrade, privacy, and troubleshooting guides.
+
+**Exit criteria:** supported builds can be installed, upgraded, diagnosed, and used without weakening the local-first security model.
+
+## Delivery rule
+
+Every phase ends with a focused pull request, a green CI run, updated documentation, and a short note describing what changed and what remains limited. Do not add advanced features to compensate for an untested foundation.
