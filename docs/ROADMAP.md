@@ -29,9 +29,10 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add fake providers and adapter tests so unit tests do not need a running model.
 - [x] Add an interactive CLI chat command that uses the shared application use case.
 - [ ] Add explicit Conversation and Turn lifecycle entities.
-- [ ] Add provider request timeouts and model-aware token budgeting.
+- [x] Add a configurable request timeout with a safe failure event.
+- [ ] Add model-aware token budgeting.
 
-**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. The remaining Conversation/Turn entities, request timeouts, and token-aware budgeting are tracked as follow-up work.
+**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. The remaining Conversation/Turn entities and token-aware budgeting are tracked as follow-up work. Timeout, cancellation, and provider error behavior are covered by unit tests.
 
 ## Phase 2 — Conversation lifecycle
 

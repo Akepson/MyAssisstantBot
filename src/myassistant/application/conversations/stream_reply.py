@@ -27,11 +27,15 @@ class StreamAssistantReply:
         provider: LLMProvider,
         *,
         max_context_messages: int = 40,
+        request_timeout_seconds: float = 180.0,
     ) -> None:
         if max_context_messages < 2:
             raise ValueError("max_context_messages must be at least 2.")
+        if request_timeout_seconds <= 0:
+            raise ValueError("request_timeout_seconds must be greater than 0.")
         self._provider = provider
         self._max_context_messages = max_context_messages
+        self._request_timeout_seconds = request_timeout_seconds
 
     async def execute(
         self,
@@ -57,16 +61,30 @@ class StreamAssistantReply:
         response_parts: list[str] = []
 
         try:
-            async for chunk in self._provider.stream_chat(
-                model=selected_model,
-                messages=context,
-            ):
-                if not chunk.content:
-                    continue
-                response_parts.append(chunk.content)
-                yield StreamDelta(content=chunk.content)
+            async with asyncio.timeout(self._request_timeout_seconds):
+                async for chunk in self._provider.stream_chat(
+                    model=selected_model,
+                    messages=context,
+                ):
+                    if not chunk.content:
+                        continue
+                    response_parts.append(chunk.content)
+                    yield StreamDelta(content=chunk.content)
         except asyncio.CancelledError:
             raise
+        except TimeoutError:
+            logger.warning(
+                "Model request timed out (model=%s, timeout_seconds=%s)",
+                selected_model,
+                self._request_timeout_seconds,
+            )
+            yield StreamFailed(
+                code="request_timeout",
+                message=(
+                    "The model took too long to respond. Try again or choose a smaller model."
+                ),
+            )
+            return
         except LLMProviderError as exc:
             logger.warning(
                 "Model provider request failed (model=%s, code=%s)",

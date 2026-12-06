@@ -6,12 +6,12 @@ MyAssisstantBot is an early-stage project to build a capable personal assistant 
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The current branch lays the foundations; the full desktop and web experiences are not available yet.
+> **Project status:** early development. The provider-neutral assistant engine and interactive CLI are taking shape; the desktop and web applications are planned, not available yet.
 
 ## What we are building
 
-- **Local-first AI:** Ollama is the first model provider, with an adapter boundary so other providers can be added later.
-- **One assistant, several interfaces:** desktop, web, and CLI clients share the same backend and application logic.
+- **Local-first AI:** Ollama is the first model provider, behind an adapter so other providers can be added later.
+- **One assistant, several interfaces:** desktop, web, and CLI clients will share the same backend and application logic.
 - **Privacy you can understand:** conversations are ephemeral by default. Local history and long-term memory will require an explicit choice.
 - **Useful capabilities:** tools, document search, voice, and automation will be introduced behind clear permissions and safety checks.
 - **A project you can maintain:** tests, readable documentation, clear dependency management, and a contribution process are part of the product—not cleanup for later.
@@ -22,8 +22,10 @@ The repository currently includes:
 
 - a Python package under `src/myassistant`;
 - validated settings loaded from environment variables;
+- a provider-neutral streaming conversation use case;
+- an asynchronous Ollama adapter;
+- an interactive terminal chat command;
 - a minimal FastAPI application and health endpoint;
-- a small CLI status command;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -35,7 +37,7 @@ The original `MyBot.py` prototype is intentionally kept while the new engine is 
 
 - Python 3.12 or newer (below 3.16 for now);
 - [uv](https://docs.astral.sh/uv/) for dependency and environment management;
-- [Ollama](https://ollama.com/) when you start using the local model provider.
+- [Ollama](https://ollama.com/) for local model inference.
 
 ### Set up the project
 
@@ -48,7 +50,26 @@ cp .env.example .env
 
 On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`.
 
-The current foundation commands do not need Ollama to be running:
+### Start a local chat
+
+Make sure Ollama is running and pull the configured default model (the default is `llama3.2`):
+
+```bash
+ollama pull llama3.2
+uv run myassistant chat
+```
+
+To use another model that is already installed:
+
+```bash
+uv run myassistant chat --model qwen2.5
+```
+
+Type `/exit` or `/quit` to leave. The current CLI keeps the conversation in memory for the active session only; it does not save messages to disk.
+
+### Run the checks
+
+These commands do not require Ollama:
 
 ```bash
 uv run myassistant status
@@ -58,7 +79,7 @@ uv run ruff format --check src tests
 uv run mypy
 ```
 
-To start the local API during development:
+### Start the local API
 
 ```bash
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
@@ -68,9 +89,23 @@ Then open `http://127.0.0.1:8000/docs` for the local API reference or visit `htt
 
 The API binds to loopback in this example. Do not expose it to your network or the Internet until remote access has authentication, TLS, and an explicit security review.
 
+## Configuration
+
+Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example` to `.env` for local overrides. The `.env` file is ignored by Git and should never contain values you intend to publish.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MYASSISTANT_OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama endpoint |
+| `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Default installed Ollama model |
+| `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
+| `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
+| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
+
+See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
+
 ## Privacy defaults
 
-The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. This foundation does not write conversation history to disk. Local history and long-term memory will be introduced later as explicit opt-in features.
+The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. Conversation messages are held in memory for the active CLI session and are not written to disk. Local history and long-term memory will be introduced later as explicit opt-in features.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 
@@ -78,7 +113,8 @@ Keep `.env`, databases, model data, logs, and personal documents out of Git. The
 
 - [Architecture](docs/ARCHITECTURE.md) — how the pieces fit together and the boundaries between them.
 - [Assistant engine](docs/ASSISTANT_ENGINE.md) — provider abstraction, streaming events, context selection, and CLI usage.
-- [Roadmap](docs/ROADMAP.md) — the planned delivery phases and their acceptance criteria.\n- [Delivery plan](docs/DELIVERY_PLAN.md) — realistic milestones for a 10–15 hour weekly schedule.
+- [Roadmap](docs/ROADMAP.md) — the planned delivery phases and their acceptance criteria.
+- [Delivery plan](docs/DELIVERY_PLAN.md) — realistic milestones for a 10–15 hour weekly schedule.
 - [Development guide](docs/DEVELOPMENT.md) — environment setup and everyday commands.
 - [Project standards](docs/PROJECT_STANDARDS.md) — language, writing, code, and documentation conventions.
 - [Contributing](CONTRIBUTING.md) — how to propose and deliver changes.

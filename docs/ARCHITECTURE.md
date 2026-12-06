@@ -164,7 +164,7 @@ The conversation flow should emit normalized events such as:
 - `message.completed`
 - `message.failed`
 
-The current implementation emits typed start, delta, completion, and failure events. It propagates cancellation and maps provider failures to safe messages. Conversation identifiers, turn identifiers, sequence numbers, and explicit request timeouts will be added with the API and conversation lifecycle work. A failed or interrupted turn must not silently appear as a complete assistant response.
+The current implementation emits typed start, delta, completion, and failure events. It propagates cancellation, applies a configurable timeout to the full streaming turn, and maps provider failures to safe messages. Conversation identifiers, turn identifiers, and sequence numbers will be added with the API and conversation lifecycle work. A failed or interrupted turn must not silently appear as a complete assistant response.
 
 Tool calls follow a controlled lifecycle: model proposal → schema validation → permission check → user confirmation when required → execution → structured result → optional follow-up model response.
 

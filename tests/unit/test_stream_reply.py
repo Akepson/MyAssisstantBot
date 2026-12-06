@@ -1,6 +1,8 @@
 """Tests for the provider-independent assistant reply use case."""
 
 import asyncio
+
+import pytest
 from collections.abc import AsyncIterator, Sequence
 
 from myassistant.application.conversations.events import (
@@ -155,3 +157,43 @@ def test_cancellation_is_not_converted_into_a_provider_error() -> None:
         pass
     else:
         raise AssertionError("Cancellation should propagate to the caller.")
+
+
+
+def test_request_timeout_is_reported_as_a_safe_event() -> None:
+    class SlowProvider:
+        async def stream_chat(
+            self,
+            *,
+            model: str,
+            messages: Sequence[ChatMessage],
+        ) -> AsyncIterator[ProviderChunk]:
+            await asyncio.sleep(0.05)
+            yield ProviderChunk(content="This response arrives too late.")
+
+    use_case = StreamAssistantReply(
+        SlowProvider(),
+        request_timeout_seconds=0.001,
+    )
+
+    async def run() -> list[object]:
+        return [
+            event
+            async for event in use_case.execute(
+                model="test",
+                messages=[user_message()],
+            )
+        ]
+
+    events = asyncio.run(run())
+
+    assert events[0] == StreamStarted(model="test")
+    assert events[-1] == StreamFailed(
+        code="request_timeout",
+        message="The model took too long to respond. Try again or choose a smaller model.",
+    )
+
+
+def test_request_timeout_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="request_timeout_seconds"):
+        StreamAssistantReply(FakeLLMProvider(), request_timeout_seconds=0)

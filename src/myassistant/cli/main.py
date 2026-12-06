@@ -39,6 +39,7 @@ def status() -> None:
     typer.echo(f"Persistence: {settings.persistence_mode}")
     typer.echo(f"Default model: {settings.default_model}")
     typer.echo(f"Context window: {settings.max_context_messages} messages")
+    typer.echo(f"Request timeout: {settings.request_timeout_seconds:g} seconds")
     typer.echo("This foundation does not write conversation content to disk.")
 
 
@@ -66,6 +67,7 @@ def chat(
                 model=selected_model,
                 ollama_host=settings.ollama_host,
                 max_context_messages=settings.max_context_messages,
+                request_timeout_seconds=settings.request_timeout_seconds,
             )
         )
     except KeyboardInterrupt:
@@ -77,12 +79,14 @@ async def _run_chat(
     model: str,
     ollama_host: str,
     max_context_messages: int,
+    request_timeout_seconds: float,
 ) -> None:
     """Run one ephemeral terminal conversation using the shared application engine."""
     provider = OllamaProvider(host=ollama_host)
     assistant = StreamAssistantReply(
         provider,
         max_context_messages=max_context_messages,
+        request_timeout_seconds=request_timeout_seconds,
     )
     messages = [
         ChatMessage(

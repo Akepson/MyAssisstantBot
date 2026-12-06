@@ -73,6 +73,8 @@ The first context strategy uses a configurable message-count limit:
 - the latest message must be from the user;
 - the value is a message count, not a token estimate.
 
+Model requests are also bounded by `MYASSISTANT_REQUEST_TIMEOUT_SECONDS`, which defaults to `180` seconds. A timeout produces a safe `StreamFailed` event rather than leaving the caller waiting indefinitely. Explicit user cancellation still propagates to the caller.
+
 This gives the prototype a predictable upper bound without pretending that one message always equals a fixed number of tokens. A later context-budgeting layer can use model-specific token estimates while keeping the same provider port.
 
 ## Privacy behavior
@@ -117,6 +119,6 @@ The next engine increments are:
 
 1. model discovery and provider health checks;
 2. explicit conversation and turn lifecycle types;
-3. cancellation and timeout coverage against real client disconnects;
+3. exercise cancellation through real API client disconnects;
 4. provider-aware context budgeting;
 5. the API endpoint that exposes these events as SSE.

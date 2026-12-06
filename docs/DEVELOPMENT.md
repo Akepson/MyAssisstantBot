@@ -77,9 +77,10 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama endpoint |
 | `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Default installed Ollama model |
 | `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
+| `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
 
-The context setting is a message-count limit, not a token counter. The engine keeps the first system instruction and the most recent messages within this bound. A provider-aware token budget will be considered separately.
+The context setting is a message-count limit, not a token counter. The engine keeps the first system instruction and the most recent messages within this bound. A provider-aware token budget will be considered separately. The request timeout bounds the full streaming turn; timed-out requests return a readable error and are not added to the active chat history.
 
 The persistence setting makes the current privacy default explicit. `ephemeral` is the only supported value today; local history will be introduced later as an opt-in feature. No conversation storage is implemented in this foundation.
 

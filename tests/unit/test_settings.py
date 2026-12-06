@@ -39,3 +39,15 @@ def test_context_window_can_be_configured_with_safe_bounds() -> None:
 def test_context_window_rejects_unreasonable_values() -> None:
     with pytest.raises(ValidationError, match="max_context_messages"):
         Settings(_env_file=None, max_context_messages=1)
+
+
+
+def test_request_timeout_can_be_configured() -> None:
+    settings = Settings(_env_file=None, request_timeout_seconds=90)
+
+    assert settings.request_timeout_seconds == 90
+
+
+def test_request_timeout_must_be_positive() -> None:
+    with pytest.raises(ValidationError, match="request_timeout_seconds"):
+        Settings(_env_file=None, request_timeout_seconds=0)
