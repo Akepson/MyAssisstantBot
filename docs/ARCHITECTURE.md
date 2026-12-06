@@ -87,9 +87,6 @@ src/myassistant/
       permissions.py
     memory/
       entities.py
-    shared/
-      errors.py
-      ids.py
 
   application/
     conversations/
@@ -99,12 +96,6 @@ src/myassistant/
     models/
       list_models.py
       select_model.py
-    memory/
-      remember.py
-      search_memory.py
-      forget_memory.py
-    tools/
-      execute_tool.py
     ports/
       llm_provider.py
       conversation_repository.py
@@ -121,9 +112,6 @@ src/myassistant/
       models.py
       repositories.py
       migrations/
-    tools/
-      registry.py
-      filesystem/
 
   api/
     app.py
@@ -153,6 +141,8 @@ Define an application-owned `LLMProvider` port. The first adapter will use Ollam
 
 Keep streaming chat behind the application-owned `LLMProvider` protocol. Model discovery is a separate capability: `ModelCatalogProvider` returns application-owned `AvailableModel` values and does not expose Ollama SDK types. The first implementation uses Ollama's asynchronous list operation. The CLI `models` and `doctor` commands use this catalogue, and `chat` checks that the requested model is installed before starting a turn.
 
+The API exposes the same model catalogue through the read-only `GET /api/v1/models` endpoint. Its Pydantic response contains only provider-neutral model metadata; it never returns Ollama SDK objects. Provider unavailability is translated to HTTP 503, while other provider-side failures are translated to HTTP 502. The endpoint does not download, delete, or modify models.
+
 The first engine slice is implemented under `domain/conversations`, `domain/models`, `application/conversations`, `application/models`, and `infrastructure/llm/ollama`. It includes an immutable `ChatMessage` value, an application-owned `LLMProvider` protocol, an async `OllamaProvider` adapter, and the `StreamAssistantReply` use case. The terminal client uses the same use case; the desktop, web, and API integrations will follow later. See [ASSISTANT_ENGINE.md](./ASSISTANT_ENGINE.md) for the implemented event contract and current limitations.
 
 The conversation flow should emit normalized events such as:
@@ -172,12 +162,10 @@ Tool calls follow a controlled lifecycle: model proposal â†’ schema validation â
 
 Use a versioned prefix: `/api/v1`.
 
-Initial endpoint candidates:
-
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Minimal process health check |
-| `GET /api/v1/models` | List available models |
+| `GET /api/v1/models` | List locally installed models (implemented, read-only) |
 | `POST /api/v1/conversations` | Start a session |
 | `GET /api/v1/conversations` | List saved conversations when persistence is enabled |
 | `POST /api/v1/conversations/{id}/messages` | Submit a user message |
@@ -205,12 +193,6 @@ The exact API contract will be finalized when the conversation use cases are imp
 - The first web experience connects to the local backend on the same machine.
 - A browser on another device cannot use the host machine's loopback address. Remote access is a separate deployment mode requiring explicit setup, strong authentication, and TLS.
 - Never publish the local API to the network by default.
-
-### CLI
-
-- Keep the CLI lightweight.
-- Route commands through the same application use cases as the API.
-- Reuse validation and error handling rather than calling Ollama directly from command handlers.
 
 ## 8. Data and privacy model
 
@@ -248,6 +230,8 @@ The default policy is deny. File access is restricted to user-approved directori
 - Validate Host and Origin headers and apply request-size, timeout, and rate limits.
 - Do not collect telemetry or conversation content by default.
 - Health endpoints must not expose secrets or unnecessary system details.
+
+The current local API command binds to loopback. The model catalogue endpoint is read-only, but this is not a complete authentication or remote-access security layer. Keep it on the local machine; do not bind to a LAN or public interface.
 
 ### Remote mode (later release)
 

@@ -6,7 +6,7 @@ MyAssisstantBot is an early-stage project to build a capable personal assistant 
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The provider-neutral assistant engine and interactive CLI are taking shape; the desktop and web applications are planned, not available yet.
+> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, and first versioned model-catalogue API endpoint are available; the desktop and web applications are planned, not available yet.
 
 ## What we are building
 
@@ -25,7 +25,7 @@ The repository currently includes:
 - a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
-- a minimal FastAPI application and health endpoint;
+- a minimal FastAPI application with health and versioned installed-model endpoints;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -92,7 +92,7 @@ uv run mypy
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Then open `http://127.0.0.1:8000/docs` for the local API reference or visit `http://127.0.0.1:8000/health` for its health check.
+Then open `http://127.0.0.1:8000/docs` for the development API reference, visit `http://127.0.0.1:8000/health` for its health check, or request `http://127.0.0.1:8000/api/v1/models` to list installed Ollama models as JSON. The model endpoint is read-only and requires Ollama to be running.
 
 The API binds to loopback in this example. Do not expose it to your network or the Internet until remote access has authentication, TLS, and an explicit security review.
 

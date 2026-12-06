@@ -1,15 +1,15 @@
 # Development guide
 
-This guide covers the current Python foundation and the local interactive chat. Desktop and web development instructions will be added when those applications are introduced.
+This guide covers the current Python foundation, local interactive chat, and first read-only API endpoint. Desktop and web development instructions will be added when those applications are introduced.
 
 ## Requirements
 
 - Python 3.12–3.15;
 - [uv](https://docs.astral.sh/uv/);
 - Git;
-- [Ollama](https://ollama.com/) for interactive chat.
+- [Ollama](https://ollama.com/) for interactive chat and model discovery.
 
-Ollama does not need to be running for the health endpoint, CLI status command, or automated tests.
+Ollama does not need to be running for the health endpoint, CLI status command, or automated tests. The model-list API endpoint does require Ollama.
 
 ## First-time setup
 
@@ -42,7 +42,6 @@ ollama pull llama3.2
 ```
 
 ## Start a local chat
-
 
 ```bash
 ollama pull llama3.2
@@ -111,9 +110,12 @@ The persistence setting makes the current privacy default explicit. `ephemeral` 
 Start the API with the command above, then check:
 
 - `http://127.0.0.1:8000/health` for a small health response;
-- `http://127.0.0.1:8000/docs` for the development API reference.
+- `http://127.0.0.1:8000/docs` for the development API reference;
+- `http://127.0.0.1:8000/api/v1/models` to list installed Ollama models as JSON.
 
-The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls.
+The model catalogue endpoint is read-only. It returns a provider-neutral model name and optional size, parameter-count, and quantization metadata. If Ollama cannot be reached, the endpoint responds with HTTP 503 and a safe error message. Tests inject a fake catalogue provider, so they do not download models or require Ollama.
+
+The API example binds to loopback. Keep that setting unless you have deliberately configured and reviewed authentication, TLS, and network access controls. Do not expose the API to a network at this stage.
 
 ## Before opening a pull request
 
