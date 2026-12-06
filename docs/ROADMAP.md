@@ -32,7 +32,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add a configurable request timeout with a safe failure event.
 - [ ] Add model-aware token budgeting.
 
-**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. Token-aware budgeting remains follow-up work. Conversation and Turn lifecycle state, timeout, cancellation, and provider error behavior are covered by unit tests. Timeout, cancellation, and provider error behavior are covered by unit tests.
+**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, and interactive CLI are implemented and covered by tests. Token-aware budgeting remains follow-up work. Conversation and Turn lifecycle state, timeout, cancellation, and provider error behavior are covered by unit tests.
 
 ## Phase 2 — Conversation lifecycle
 

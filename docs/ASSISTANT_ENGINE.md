@@ -38,6 +38,14 @@ The same `StreamAssistantReply` use case will later be called by the API. Deskto
 
 The domain does not import Ollama SDK types, FastAPI models, or persistence models. This keeps conversation rules testable without those technologies.
 
+## Conversation and turn lifecycle
+
+`Conversation` is the in-memory aggregate for one chat session. It owns committed messages and allows at most one active `Turn`.
+
+A turn moves through four states: `streaming`, `completed`, `failed`, or `cancelled`. The user message for an active turn is included in the provider context but is not committed to conversation history yet. The user and assistant messages are added together only after a `StreamCompleted` event.
+
+Failed and cancelled turns remain available as in-memory turn metadata, while their unfinished user message is excluded from subsequent model context. The CLI uses this aggregate directly. The aggregate does not persist data; durable history remains a separate opt-in feature.
+
 ## The provider port
 
 `LLMProvider` is an application-owned protocol. A provider implements an asynchronous `stream_chat` method and yields `ProviderChunk` values.
@@ -61,7 +69,7 @@ The implementation follows the official [Ollama Python library streaming example
 
 A successful request always ends with `StreamCompleted`, even when the provider emits only one text fragment. A failed request ends with `StreamFailed`. Cancellation is intentionally re-raised so the caller can stop the work rather than treating a cancelled response as a normal provider failure.
 
-A client must not add an assistant message to conversation history until it receives `StreamCompleted`. The current CLI follows this rule. If a turn fails, it removes the unsent user message from its in-memory context so the next turn does not replay a failed request.
+A client must not add an assistant message to conversation history until it receives `StreamCompleted`. The current CLI follows this rule through the Conversation aggregate, which commits the user and assistant messages together only after a completed event.
 
 ## Context window
 
