@@ -196,3 +196,55 @@ def test_connection_error_does_not_expose_exception_details() -> None:
         assert "private connection detail" not in exc.public_message
     else:
         raise AssertionError("A connection problem should be reported.")
+
+
+class ClosableFakeOllamaClient(FakeOllamaClient):
+    """Fake SDK client whose streamed response records explicit closure."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stream_closed = False
+
+    async def chat(
+        self,
+        *,
+        model: str,
+        messages: Sequence[Mapping[str, Any]],
+        stream: bool,
+    ) -> AsyncIterator[Any]:
+        self.request_model = model
+        self.request_messages = messages
+
+        async def chunks() -> AsyncIterator[Any]:
+            try:
+                yield type(
+                    "FakeResponse",
+                    (),
+                    {"message": type("FakeMessage", (), {"content": "partial"})()},
+                )()
+                await asyncio.Event().wait()
+            finally:
+                self.stream_closed = True
+
+        return chunks()
+
+
+def test_closing_ollama_provider_stream_closes_sdk_stream() -> None:
+    fake_client = ClosableFakeOllamaClient()
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    async def run() -> None:
+        provider_stream = provider.stream_chat(
+            model="llama3.2",
+            messages=[ChatMessage(role=MessageRole.USER, content="Hello")],
+        )
+        first_chunk = await anext(provider_stream)
+        assert first_chunk.content == "partial"
+        await provider_stream.aclose()
+
+    asyncio.run(run())
+
+    assert fake_client.stream_closed

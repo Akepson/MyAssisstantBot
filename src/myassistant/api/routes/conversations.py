@@ -6,15 +6,16 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from fastapi.responses import StreamingResponse
 
 from myassistant.api.dependencies import get_conversation_service
 from myassistant.api.errors import provider_error_response
+from myassistant.api.responses import ClosingStreamingResponse
 from myassistant.api.schemas import (
     ConversationResponse,
     CreateConversationRequest,
     MessageRequest,
 )
+from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.events import (
     AssistantStreamEvent,
     StreamCompleted,
@@ -61,7 +62,7 @@ def send_message(
     conversation_id: UUID,
     payload: MessageRequest,
     service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
-) -> StreamingResponse:
+) -> ClosingStreamingResponse:
     """Stream normalized assistant events for one user message."""
     try:
         events = service.stream_reply(
@@ -79,7 +80,7 @@ def send_message(
             detail={"code": "conversation_busy", "message": str(exc)},
         ) from exc
 
-    return StreamingResponse(
+    return ClosingStreamingResponse(
         _encode_sse(events),
         media_type="text/event-stream",
         headers={
@@ -114,20 +115,23 @@ async def _encode_sse(
     events: AsyncIterator[AssistantStreamEvent],
 ) -> AsyncIterator[str]:
     """Encode application events as named, UTF-8 friendly SSE messages."""
-    async for event in events:
-        if isinstance(event, StreamStarted):
-            event_name = "message.started"
-            payload = {"model": event.model}
-        elif isinstance(event, StreamDelta):
-            event_name = "message.delta"
-            payload = {"content": event.content}
-        elif isinstance(event, StreamCompleted):
-            event_name = "message.completed"
-            payload = {"content": event.content}
-        elif isinstance(event, StreamFailed):
-            event_name = "message.failed"
-            payload = {"code": event.code, "message": event.message}
-        else:
-            continue
+    try:
+        async for event in events:
+            if isinstance(event, StreamStarted):
+                event_name = "message.started"
+                payload = {"model": event.model}
+            elif isinstance(event, StreamDelta):
+                event_name = "message.delta"
+                payload = {"content": event.content}
+            elif isinstance(event, StreamCompleted):
+                event_name = "message.completed"
+                payload = {"content": event.content}
+            elif isinstance(event, StreamFailed):
+                event_name = "message.failed"
+                payload = {"code": event.code, "message": event.message}
+            else:
+                continue
 
-        yield f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+            yield f"event: {event_name}\\ndata: {json.dumps(payload, ensure_ascii=False)}\\n\\n"
+    finally:
+        await close_async_iterator(events)

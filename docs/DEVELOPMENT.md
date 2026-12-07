@@ -145,7 +145,7 @@ Delete the session when you are finished:
 curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID
 ```
 
-Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service level; a full browser/desktop disconnect test remains part of end-to-end API hardening.
+Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service and ASGI-disconnect levels. The ASGI test confirms that a disconnected response closes the provider iterator, marks the active turn as cancelled, and does not commit partial output. The browser Stop button has also been manually verified against the local Ollama model.
 
 The API example binds to loopback. The app accepts Host values for 127.0.0.1 and localhost, rejects other Host values, and rejects cross-origin POST, PUT, PATCH, and DELETE requests. Same-origin browser requests continue to work. Requests without an Origin header are accepted for local command-line clients such as curl; this behavior is not authentication. Request bodies are capped at 256 KiB by default, including streamed bodies without a Content-Length header. At most two Ollama generations run at once by default; additional turns wait for a generation slot. Both limits are configurable through the settings above. Keep the loopback bind and do not expose the API or browser client to a network at this stage.
 

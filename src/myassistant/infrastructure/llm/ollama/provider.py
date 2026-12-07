@@ -6,6 +6,8 @@ from typing import Any
 
 from ollama import AsyncClient, ResponseError
 
+from myassistant.application.async_iterators import close_async_iterator
+
 from myassistant.application.ports.errors import LLMProviderError
 from myassistant.application.ports.llm_provider import ProviderChunk
 from myassistant.domain.conversations.message import ChatMessage
@@ -68,6 +70,7 @@ class OllamaProvider:
             {"role": message.role.value, "content": message.content} for message in messages
         ]
 
+        stream: AsyncIterator[Any] | None = None
         try:
             stream = await self._client.chat(
                 model=model,
@@ -100,3 +103,6 @@ class OllamaProvider:
                     "Could not connect to Ollama. Make sure it is running and try again."
                 ),
             ) from exc
+        finally:
+            if stream is not None:
+                await close_async_iterator(stream)

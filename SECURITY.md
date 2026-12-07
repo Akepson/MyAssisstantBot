@@ -16,6 +16,7 @@ Include the affected component, the conditions needed to reproduce the issue, it
 - Requests without an `Origin` header remain supported for local command-line clients. This is not authentication and assumes the API remains bound to loopback.
 - HTTP request bodies are capped at 256 KiB by default, including requests without a `Content-Length` header.
 - At most two model generations run concurrently by default; additional turns wait for an available slot.
+- Disconnecting a streamed response closes the provider iterator and releases the active conversation turn.
 - Remote access is not a supported production feature yet.
 - Conversation persistence is intended to be opt-in; the current foundation does not store conversations.
 - Tool execution and arbitrary command execution are not implemented.

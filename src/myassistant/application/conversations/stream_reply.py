@@ -4,6 +4,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Sequence
 
+from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.context import select_context
 from myassistant.application.conversations.events import (
     AssistantStreamEvent,
@@ -60,12 +61,13 @@ class StreamAssistantReply:
         yield StreamStarted(model=selected_model)
         response_parts: list[str] = []
 
+        provider_stream = self._provider.stream_chat(
+            model=selected_model,
+            messages=context,
+        )
         try:
             async with asyncio.timeout(self._request_timeout_seconds):
-                async for chunk in self._provider.stream_chat(
-                    model=selected_model,
-                    messages=context,
-                ):
+                async for chunk in provider_stream:
                     if not chunk.content:
                         continue
                     response_parts.append(chunk.content)
@@ -104,6 +106,9 @@ class StreamAssistantReply:
                 message="Something went wrong while generating a response. Please try again.",
             )
             return
+        finally:
+            # Closing the provider iterator releases its underlying HTTP stream.
+            await close_async_iterator(provider_stream)
 
         response = "".join(response_parts)
         if not response.strip():

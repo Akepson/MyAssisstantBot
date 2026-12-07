@@ -59,11 +59,11 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Keep the local server bound to loopback by default.
 - [x] Add API contract tests for model selection, session lifecycle, context retention, failures, and interrupted turns.
 - [x] Serve an initial same-origin browser chat client from FastAPI without introducing a separate frontend build service.
-- [ ] Verify cancellation through real browser/desktop transport-disconnect scenarios.
+- [x] Verify cancellation at the ASGI transport boundary and confirm provider-stream cleanup.
 
 **Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
 
-**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. A first browser client now exercises the model catalogue, ephemeral conversation creation, SSE rendering, session deletion, and fetch cancellation. Host allow-listing and same-origin checks for state-changing browser requests are implemented and covered by API tests. Request-body limits and bounded concurrent model generations are implemented with safe defaults. Local-client authentication and a dedicated transport-disconnect integration test remain open; keep the API on loopback.
+**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. A first browser client now exercises the model catalogue, ephemeral conversation creation, SSE rendering, session deletion, and fetch cancellation. Host allow-listing and same-origin checks for state-changing browser requests are implemented and covered by API tests. Request-body limits and bounded concurrent model generations are implemented with safe defaults. A transport-disconnect test confirms provider-stream closure and cancelled-turn cleanup. Local-client authentication remains open; keep the API on loopback.
 
 ## Phase 4 — Privacy and local data
 

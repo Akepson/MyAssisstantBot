@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
 
+from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.events import (
     AssistantStreamEvent,
     StreamCompleted,
@@ -127,12 +128,13 @@ class ConversationSessionService:
     ) -> AsyncIterator[AssistantStreamEvent]:
         """Run at most the configured number of generations at the same time."""
         conversation = session.conversation
+        assistant_events = self._assistant.execute(
+            model=session.model,
+            messages=conversation.messages_for_active_turn(),
+        )
         try:
             async with self._generation_slots:
-                async for event in self._assistant.execute(
-                    model=session.model,
-                    messages=conversation.messages_for_active_turn(),
-                ):
+                async for event in assistant_events:
                     if isinstance(event, StreamCompleted):
                         conversation.complete_active_turn(event.content)
                     elif isinstance(event, StreamFailed):
@@ -143,7 +145,8 @@ class ConversationSessionService:
                 conversation.cancel_active_turn()
             raise
         finally:
-            # Also covers a client that closes the streaming response early.
+            # Explicitly close the engine stream so its provider can release resources.
+            await close_async_iterator(assistant_events)
             if conversation.active_turn is not None:
                 conversation.cancel_active_turn()
 
