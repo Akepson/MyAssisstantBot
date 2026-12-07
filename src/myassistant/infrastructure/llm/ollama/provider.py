@@ -7,7 +7,6 @@ from typing import Any
 from ollama import AsyncClient, ResponseError
 
 from myassistant.application.async_iterators import close_async_iterator
-
 from myassistant.application.ports.errors import LLMProviderError
 from myassistant.application.ports.llm_provider import ProviderChunk
 from myassistant.domain.conversations.message import ChatMessage
