@@ -53,7 +53,9 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Implement normalized Server-Sent Events for assistant start, delta, completion, and failure events.
 - [x] Restrict Host headers to the loopback names `127.0.0.1` and `localhost`.
 - [x] Reject cross-origin state-changing requests while retaining same-origin browser and no-Origin CLI requests.
-- [ ] Add local-client authentication and request-size/concurrency limits.
+- [x] Enforce a configurable HTTP request-body size limit, including chunked bodies.
+- [x] Bound simultaneous model generations with a configurable in-process limit.
+- [ ] Add local-client authentication.
 - [ ] Keep the local server bound to loopback by default.
 - [x] Add API contract tests for model selection, session lifecycle, context retention, failures, and interrupted turns.
 - [x] Serve an initial same-origin browser chat client from FastAPI without introducing a separate frontend build service.
@@ -61,7 +63,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 **Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
 
-**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. A first browser client now exercises the model catalogue, ephemeral conversation creation, SSE rendering, session deletion, and fetch cancellation. Host allow-listing and same-origin checks for state-changing browser requests are implemented and covered by API tests. Local-client authentication, request-size/concurrency limits, and a dedicated transport-disconnect integration test remain open; keep the API on loopback.
+**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. A first browser client now exercises the model catalogue, ephemeral conversation creation, SSE rendering, session deletion, and fetch cancellation. Host allow-listing and same-origin checks for state-changing browser requests are implemented and covered by API tests. Request-body limits and bounded concurrent model generations are implemented with safe defaults. Local-client authentication and a dedicated transport-disconnect integration test remain open; keep the API on loopback.
 
 ## Phase 4 — Privacy and local data
 

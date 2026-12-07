@@ -11,7 +11,10 @@ from myassistant import __version__
 from myassistant.api.routes.conversations import router as conversations_router
 from myassistant.api.routes.health import router as health_router
 from myassistant.api.routes.models import router as models_router
-from myassistant.api.security import SameOriginMiddleware
+from myassistant.api.security import (
+    RequestBodySizeLimitMiddleware,
+    SameOriginMiddleware,
+)
 from myassistant.application.conversations.session_service import ConversationSessionService
 from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
@@ -45,6 +48,10 @@ def create_app(
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
     )
+    application.add_middleware(
+        RequestBodySizeLimitMiddleware,
+        max_body_bytes=active_settings.max_request_body_bytes,
+    )
     application.add_middleware(SameOriginMiddleware)
     application.add_middleware(
         TrustedHostMiddleware,
@@ -62,6 +69,7 @@ def create_app(
         default_model=active_settings.default_model,
         max_context_messages=active_settings.max_context_messages,
         request_timeout_seconds=active_settings.request_timeout_seconds,
+        max_concurrent_generations=active_settings.max_concurrent_generations,
     )
     application.include_router(health_router)
     application.include_router(models_router)

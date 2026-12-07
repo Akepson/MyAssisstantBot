@@ -126,6 +126,8 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Default installed Ollama model |
 | `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
 | `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
+| `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
+| `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
 
 See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.

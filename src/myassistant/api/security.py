@@ -1,9 +1,9 @@
-"""Loopback host and same-origin request protections for the local API."""
+"""Loopback host, same-origin, and request-size protections for the local API."""
 
 from urllib.parse import urlsplit
 
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
 class SameOriginMiddleware:
@@ -83,3 +83,87 @@ class SameOriginMiddleware:
             )
         except (UnicodeDecodeError, ValueError):
             return False
+
+
+class RequestBodySizeLimitMiddleware:
+    """Reject HTTP request bodies larger than the configured byte limit."""
+
+    def __init__(self, app: ASGIApp, *, max_body_bytes: int) -> None:
+        self.app = app
+        self.max_body_bytes = max_body_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        content_lengths = [
+            value for name, value in scope.get("headers", []) if name.lower() == b"content-length"
+        ]
+        if len(content_lengths) > 1:
+            await self._reject(scope, receive, send, 400, "invalid_content_length")
+            return
+
+        if content_lengths:
+            try:
+                declared_length = content_lengths[0].decode("ascii")
+                if not declared_length.isdecimal():
+                    raise ValueError
+            except (UnicodeDecodeError, ValueError):
+                await self._reject(scope, receive, send, 400, "invalid_content_length")
+                return
+
+            if int(declared_length) > self.max_body_bytes:
+                await self._reject(scope, receive, send, 413, "request_body_too_large")
+                return
+
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            if message["type"] != "http.request":
+                continue
+
+            body.extend(message.get("body", b""))
+            if len(body) > self.max_body_bytes:
+                await self._reject(scope, receive, send, 413, "request_body_too_large")
+                return
+
+            if not message.get("more_body", False):
+                break
+
+        buffered_body = bytes(body)
+        body_sent = False
+
+        async def replay_receive() -> Message:
+            nonlocal body_sent
+            if not body_sent:
+                body_sent = True
+                return {
+                    "type": "http.request",
+                    "body": buffered_body,
+                    "more_body": False,
+                }
+            return await receive()
+
+        await self.app(scope, replay_receive, send)
+
+    async def _reject(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+        status_code: int,
+        code: str,
+    ) -> None:
+        message = (
+            "Request body exceeds the configured size limit."
+            if status_code == 413
+            else "The Content-Length header is invalid."
+        )
+        response = JSONResponse(
+            status_code=status_code,
+            content={"detail": {"code": code, "message": message}},
+        )
+        await response(scope, receive, send)

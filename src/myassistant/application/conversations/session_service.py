@@ -50,6 +50,7 @@ class ConversationSessionService:
         default_model: str,
         max_context_messages: int = 40,
         request_timeout_seconds: float = 180.0,
+        max_concurrent_generations: int = 2,
     ) -> None:
         self._model_catalog = model_catalog
         self._assistant = StreamAssistantReply(
@@ -59,6 +60,7 @@ class ConversationSessionService:
         )
         self._default_model = default_model
         self._sessions: dict[UUID, ConversationSession] = {}
+        self._generation_slots = asyncio.Semaphore(max_concurrent_generations)
 
     async def create_conversation(self, model: str | None = None) -> ConversationSession:
         """Create an in-memory conversation after verifying its model is installed."""
@@ -123,18 +125,19 @@ class ConversationSessionService:
         self,
         session: ConversationSession,
     ) -> AsyncIterator[AssistantStreamEvent]:
-        """Run a turn and commit history only after a completed model response."""
+        """Run at most the configured number of generations at the same time."""
         conversation = session.conversation
         try:
-            async for event in self._assistant.execute(
-                model=session.model,
-                messages=conversation.messages_for_active_turn(),
-            ):
-                if isinstance(event, StreamCompleted):
-                    conversation.complete_active_turn(event.content)
-                elif isinstance(event, StreamFailed):
-                    conversation.fail_active_turn(event.code)
-                yield event
+            async with self._generation_slots:
+                async for event in self._assistant.execute(
+                    model=session.model,
+                    messages=conversation.messages_for_active_turn(),
+                ):
+                    if isinstance(event, StreamCompleted):
+                        conversation.complete_active_turn(event.content)
+                    elif isinstance(event, StreamFailed):
+                        conversation.fail_active_turn(event.code)
+                    yield event
         except asyncio.CancelledError:
             if conversation.active_turn is not None:
                 conversation.cancel_active_turn()

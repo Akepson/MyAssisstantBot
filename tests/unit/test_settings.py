@@ -12,6 +12,8 @@ def test_privacy_friendly_defaults() -> None:
     assert settings.persistence_mode == "ephemeral"
     assert settings.ollama_host == "http://127.0.0.1:11434"
     assert settings.environment == "development"
+    assert settings.max_request_body_bytes == 262_144
+    assert settings.max_concurrent_generations == 2
 
 
 def test_ollama_host_is_normalized() -> None:
@@ -50,3 +52,25 @@ def test_request_timeout_can_be_configured() -> None:
 def test_request_timeout_must_be_positive() -> None:
     with pytest.raises(ValidationError, match="request_timeout_seconds"):
         Settings(_env_file=None, request_timeout_seconds=0)
+
+
+def test_request_body_limit_can_be_configured_within_bounds() -> None:
+    settings = Settings(_env_file=None, max_request_body_bytes=1_024)
+
+    assert settings.max_request_body_bytes == 1_024
+
+
+def test_request_body_limit_rejects_unreasonable_values() -> None:
+    with pytest.raises(ValidationError, match="max_request_body_bytes"):
+        Settings(_env_file=None, max_request_body_bytes=512)
+
+
+def test_concurrent_generation_limit_can_be_configured() -> None:
+    settings = Settings(_env_file=None, max_concurrent_generations=4)
+
+    assert settings.max_concurrent_generations == 4
+
+
+def test_concurrent_generation_limit_rejects_unreasonable_values() -> None:
+    with pytest.raises(ValidationError, match="max_concurrent_generations"):
+        Settings(_env_file=None, max_concurrent_generations=0)
