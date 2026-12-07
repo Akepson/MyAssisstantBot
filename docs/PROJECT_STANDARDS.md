@@ -1,13 +1,13 @@
 # Project standards
 
-These standards are here to make MyAssisstantBot feel coherent and welcoming as the codebase grows. They are guidelines for making the project easier to understand, use, and maintain—not rules for the sake of rules.
+These standards are here to make MyAssisstantBot feel coherent and welcoming as the codebase grows. They are guidelines for making the project easier to understand, use, and maintain not rules for the sake of rules.
 
 ## English is the project language
 
 English is the default language for everything committed to the repository:
 
 - source code, names, comments, and docstrings;
-- terminal output, logs, API descriptions, and user-facing interface text;
+- terminal output, logs, API descriptions, and user facing interface text;
 - README files, guides, architecture notes, issues, pull requests, and commit messages;
 - test names, fixtures, and sample data.
 
@@ -22,7 +22,7 @@ Prefer:
 - short paragraphs and descriptive headings;
 - practical examples that match the current code;
 - clear statements of what works today and what is only planned;
-- explanations of trade-offs where they affect future contributors or users.
+- explanations of trade offs where they affect future contributors or users.
 
 Avoid:
 
