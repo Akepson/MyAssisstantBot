@@ -85,7 +85,7 @@ def test_models_endpoint_returns_service_unavailable_without_leaking_details() -
                 code="provider_unavailable",
                 public_message="Could not connect to Ollama. Make sure it is running.",
             )
-        )
+        ),
     )
 
     status_code, payload = _request_models(application)
@@ -107,7 +107,7 @@ def test_models_endpoint_maps_provider_errors_to_bad_gateway() -> None:
                 code="provider_error",
                 public_message="Ollama returned an error while listing installed models.",
             )
-        )
+        ),
     )
 
     status_code, payload = _request_models(application)
