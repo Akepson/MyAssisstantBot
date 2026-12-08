@@ -261,3 +261,73 @@ def test_second_message_is_rejected_while_a_turn_is_active() -> None:
 
     assert status_code == 409
     assert error_code == "conversation_busy"
+
+
+def test_conversation_list_and_detail_expose_temporary_history() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[dict[str, object], dict[str, object], int, int]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post(
+                "/api/v1/conversations",
+                json={"model": "llama3.2:latest"},
+            )
+            assert created.status_code == 201
+            conversation_id = created.json()["id"]
+
+            before = await client.get("/api/v1/conversations")
+            assert before.status_code == 200
+            assert len(before.json()["conversations"]) == 1
+            assert before.json()["conversations"][0]["title"] == "Nouvelle discussion"
+
+            streamed = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Prépare mon plan de travail"},
+            )
+            assert streamed.status_code == 200
+
+            listing = await client.get("/api/v1/conversations")
+            detail = await client.get(f"/api/v1/conversations/{conversation_id}")
+            deleted = await client.delete(f"/api/v1/conversations/{conversation_id}")
+            after_delete = await client.get("/api/v1/conversations")
+
+            return listing.json(), detail.json(), deleted.status_code, len(
+                after_delete.json()["conversations"]
+            )
+
+    listing, detail, delete_status, remaining = asyncio.run(run())
+
+    summary = listing["conversations"][0]
+    assert summary["title"] == "Prépare mon plan de travail"
+    assert summary["model"] == "llama3.2:latest"
+    assert summary["message_count"] == 2
+    assert summary["is_active"] is False
+    assert detail["id"] == summary["id"]
+    assert detail["messages"] == [
+        {"role": "user", "content": "Prépare mon plan de travail"},
+        {"role": "assistant", "content": "Bonjour !"},
+    ]
+    assert delete_status == 204
+    assert remaining == 0
+
+
+def test_get_unknown_conversation_returns_404() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog(),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[int, dict[str, object]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            response = await client.get(f"/api/v1/conversations/{uuid4()}")
+            return response.status_code, response.json()
+
+    status_code, payload = asyncio.run(run())
+
+    assert status_code == 404
+    assert payload["detail"]["code"] == "conversation_not_found"

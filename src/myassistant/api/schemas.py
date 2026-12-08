@@ -48,11 +48,42 @@ class CreateConversationRequest(BaseModel):
 
 
 class ConversationResponse(BaseModel):
-    """Identifier and model assigned to a newly-created conversation."""
+    """Identifier and model assigned to a newly-created ephemeral conversation."""
 
     id: UUID
     model: str
     created_at: datetime
+
+
+class ConversationMessageResponse(BaseModel):
+    """One completed user or assistant message in a conversation."""
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ConversationSummaryResponse(BaseModel):
+    """Metadata shown in the temporary conversation navigation."""
+
+    id: UUID
+    title: str
+    model: str
+    created_at: datetime
+    updated_at: datetime
+    message_count: int
+    is_active: bool
+
+
+class ConversationListResponse(BaseModel):
+    """Newest-first list of conversations held by this API process."""
+
+    conversations: list[ConversationSummaryResponse]
+
+
+class ConversationDetailResponse(ConversationSummaryResponse):
+    """A conversation summary together with its committed message history."""
+
+    messages: list[ConversationMessageResponse]
 
 
 class MessageRequest(BaseModel):

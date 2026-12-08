@@ -20,6 +20,10 @@ from myassistant.domain.conversations.conversation import Conversation
 from myassistant.domain.conversations.message import ChatMessage, MessageRole
 
 
+DEFAULT_CONVERSATION_TITLE = "Nouvelle discussion"
+CONVERSATION_TITLE_MAX_LENGTH = 56
+
+
 class ConversationNotFoundError(LookupError):
     """Raised when a requested in-memory session does not exist."""
 
@@ -38,6 +42,7 @@ class ConversationSession:
 
     conversation: Conversation
     model: str
+    title: str = DEFAULT_CONVERSATION_TITLE
 
 
 class ConversationSessionService:
@@ -94,6 +99,16 @@ class ConversationSessionService:
         self._sessions[conversation.id] = session
         return session
 
+    def list_conversations(self) -> tuple[ConversationSession, ...]:
+        """Return in-memory conversations, newest activity first."""
+        return tuple(
+            sorted(
+                self._sessions.values(),
+                key=lambda session: session.conversation.updated_at,
+                reverse=True,
+            )
+        )
+
     def get_session(self, conversation_id: UUID) -> ConversationSession:
         """Return a session or raise a safe not-found error."""
         session = self._sessions.get(conversation_id)
@@ -111,6 +126,9 @@ class ConversationSessionService:
         session = self.get_session(conversation_id)
         if session.conversation.active_turn is not None:
             raise ConversationBusyError("This conversation already has an active turn.")
+
+        if session.title == DEFAULT_CONVERSATION_TITLE:
+            session.title = _conversation_title(content)
 
         session.conversation.start_turn(content)
         return self._run_turn(session)
@@ -149,6 +167,14 @@ class ConversationSessionService:
             await close_async_iterator(assistant_events)
             if conversation.active_turn is not None:
                 conversation.cancel_active_turn()
+
+
+def _conversation_title(content: str) -> str:
+    """Create a compact, readable title from the first user message."""
+    normalized = " ".join(content.split())
+    if len(normalized) > CONVERSATION_TITLE_MAX_LENGTH:
+        return normalized[: CONVERSATION_TITLE_MAX_LENGTH - 1].rstrip() + "…"
+    return normalized or DEFAULT_CONVERSATION_TITLE
 
 
 def _model_key(name: str) -> str:

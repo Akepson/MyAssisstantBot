@@ -11,7 +11,11 @@ from myassistant.api.dependencies import get_conversation_service
 from myassistant.api.errors import provider_error_response
 from myassistant.api.responses import ClosingStreamingResponse
 from myassistant.api.schemas import (
+    ConversationDetailResponse,
+    ConversationListResponse,
+    ConversationMessageResponse,
     ConversationResponse,
+    ConversationSummaryResponse,
     CreateConversationRequest,
     MessageRequest,
 )
@@ -26,12 +30,25 @@ from myassistant.application.conversations.events import (
 from myassistant.application.conversations.session_service import (
     ConversationBusyError,
     ConversationNotFoundError,
+    ConversationSession,
     ConversationSessionService,
     ModelNotAvailableError,
 )
 from myassistant.application.ports.errors import LLMProviderError
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
+
+
+@router.get("", response_model=ConversationListResponse)
+def list_conversations(
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> ConversationListResponse:
+    """List current-process conversations, most recently active first."""
+    return ConversationListResponse(
+        conversations=[
+            _conversation_summary(session) for session in service.list_conversations()
+        ]
+    )
 
 
 @router.post("", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
@@ -54,6 +71,29 @@ async def create_conversation(
         id=session.conversation.id,
         model=session.model,
         created_at=session.conversation.created_at,
+    )
+
+
+@router.get("/{conversation_id}", response_model=ConversationDetailResponse)
+def get_conversation(
+    conversation_id: UUID,
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> ConversationDetailResponse:
+    """Return one in-memory conversation and its completed messages."""
+    try:
+        session = service.get_session(conversation_id)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "conversation_not_found", "message": str(exc)},
+        ) from exc
+
+    return ConversationDetailResponse(
+        **_conversation_summary(session).model_dump(),
+        messages=[
+            ConversationMessageResponse(role=message.role.value, content=message.content)
+            for message in session.conversation.messages
+        ],
     )
 
 
@@ -109,6 +149,20 @@ def delete_conversation(
             detail={"code": "conversation_busy", "message": str(exc)},
         ) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _conversation_summary(session: ConversationSession) -> ConversationSummaryResponse:
+    """Convert an application session to its public metadata contract."""
+    conversation = session.conversation
+    return ConversationSummaryResponse(
+        id=conversation.id,
+        title=session.title,
+        model=session.model,
+        created_at=conversation.created_at,
+        updated_at=conversation.updated_at,
+        message_count=len(conversation.messages),
+        is_active=conversation.active_turn is not None,
+    )
 
 
 async def _encode_sse(

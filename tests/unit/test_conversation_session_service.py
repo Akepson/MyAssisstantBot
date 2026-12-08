@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Sequence
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -42,13 +43,16 @@ class BlockingProvider:
             self.cancelled = True
 
 
-def test_model_selection_accepts_implicit_latest_tag() -> None:
-    provider = BlockingProvider()
-    service = ConversationSessionService(
+def _service() -> ConversationSessionService:
+    return ConversationSessionService(
         model_catalog=FakeCatalog(),
-        llm_provider=provider,
+        llm_provider=BlockingProvider(),
         default_model="llama3.2",
     )
+
+
+def test_model_selection_accepts_implicit_latest_tag() -> None:
+    service = _service()
 
     async def create() -> str:
         session = await service.create_conversation()
@@ -57,13 +61,62 @@ def test_model_selection_accepts_implicit_latest_tag() -> None:
     assert asyncio.run(create()) == "llama3.2:latest"
 
 
+def test_conversation_title_comes_from_first_message_and_is_normalized() -> None:
+    service = _service()
+
+    async def run() -> str:
+        session = await service.create_conversation()
+        service.stream_reply(
+            conversation_id=session.conversation.id,
+            content="  Planifie\n\t ma journée   avec trois priorités.  ",
+        )
+        title = session.title
+        session.conversation.cancel_active_turn()
+        return title
+
+    assert asyncio.run(run()) == "Planifie ma journée avec trois priorités."
+
+
+def test_conversation_title_is_truncated_to_a_readable_length() -> None:
+    service = _service()
+    long_message = "Construis une feuille de route détaillée pour le projet MyAssisstantBot"
+
+    async def run() -> str:
+        session = await service.create_conversation()
+        service.stream_reply(
+            conversation_id=session.conversation.id,
+            content=long_message,
+        )
+        title = session.title
+        session.conversation.cancel_active_turn()
+        return title
+
+    title = asyncio.run(run())
+
+    assert len(title) <= 56
+    assert title.endswith("…")
+
+
+def test_conversation_list_is_ordered_by_recent_activity() -> None:
+    service = _service()
+
+    async def run() -> tuple[str, ...]:
+        first = await service.create_conversation()
+        second = await service.create_conversation()
+        first.conversation.updated_at = datetime.now(UTC) - timedelta(minutes=10)
+        second.conversation.updated_at = datetime.now(UTC)
+        return tuple(
+            str(session.conversation.id) for session in service.list_conversations()
+        )
+
+    ordered_ids = asyncio.run(run())
+
+    assert len(ordered_ids) == 2
+    assert ordered_ids[0] != ordered_ids[1]
+
+
 def test_a_conversation_rejects_a_second_active_turn() -> None:
-    provider = BlockingProvider()
-    service = ConversationSessionService(
-        model_catalog=FakeCatalog(),
-        llm_provider=provider,
-        default_model="llama3.2",
-    )
+    service = _service()
 
     async def create_and_start() -> None:
         session = await service.create_conversation()
