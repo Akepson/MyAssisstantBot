@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import AsyncIterator
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -35,6 +35,7 @@ from myassistant.application.conversations.session_service import (
     ModelNotAvailableError,
 )
 from myassistant.application.ports.errors import LLMProviderError
+from myassistant.domain.conversations.message import ChatMessage, MessageRole
 
 router = APIRouter(prefix="/api/v1/conversations", tags=["conversations"])
 
@@ -89,8 +90,7 @@ def get_conversation(
     return ConversationDetailResponse(
         **_conversation_summary(session).model_dump(),
         messages=[
-            ConversationMessageResponse(role=message.role.value, content=message.content)
-            for message in session.conversation.messages
+            _conversation_message_response(message) for message in session.conversation.messages
         ],
     )
 
@@ -147,6 +147,18 @@ def delete_conversation(
             detail={"code": "conversation_busy", "message": str(exc)},
         ) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _conversation_message_response(message: ChatMessage) -> ConversationMessageResponse:
+    """Map only committed user and assistant messages to the public API role contract."""
+    if message.role is MessageRole.USER:
+        role: Literal["user", "assistant"] = "user"
+    elif message.role is MessageRole.ASSISTANT:
+        role = "assistant"
+    else:
+        raise ValueError("System messages are not part of the public conversation history.")
+
+    return ConversationMessageResponse(role=role, content=message.content)
 
 
 def _conversation_summary(session: ConversationSession) -> ConversationSummaryResponse:
