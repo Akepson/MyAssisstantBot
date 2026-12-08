@@ -295,8 +295,11 @@ def test_conversation_list_and_detail_expose_temporary_history() -> None:
             deleted = await client.delete(f"/api/v1/conversations/{conversation_id}")
             after_delete = await client.get("/api/v1/conversations")
 
-            return listing.json(), detail.json(), deleted.status_code, len(
-                after_delete.json()["conversations"]
+            return (
+                listing.json(),
+                detail.json(),
+                deleted.status_code,
+                len(after_delete.json()["conversations"]),
             )
 
     listing, detail, delete_status, remaining = asyncio.run(run())

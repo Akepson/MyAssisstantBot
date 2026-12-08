@@ -105,14 +105,15 @@ def test_conversation_list_is_ordered_by_recent_activity() -> None:
         second = await service.create_conversation()
         first.conversation.updated_at = datetime.now(UTC) - timedelta(minutes=10)
         second.conversation.updated_at = datetime.now(UTC)
-        return tuple(
-            str(session.conversation.id) for session in service.list_conversations()
+        return (
+            str(first.conversation.id),
+            str(second.conversation.id),
+            tuple(str(session.conversation.id) for session in service.list_conversations()),
         )
 
-    ordered_ids = asyncio.run(run())
+    first_id, second_id, ordered_ids = asyncio.run(run())
 
-    assert len(ordered_ids) == 2
-    assert ordered_ids[0] != ordered_ids[1]
+    assert ordered_ids == (second_id, first_id)
 
 
 def test_a_conversation_rejects_a_second_active_turn() -> None:

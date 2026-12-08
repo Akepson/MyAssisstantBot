@@ -45,9 +45,7 @@ def list_conversations(
 ) -> ConversationListResponse:
     """List current-process conversations, most recently active first."""
     return ConversationListResponse(
-        conversations=[
-            _conversation_summary(session) for session in service.list_conversations()
-        ]
+        conversations=[_conversation_summary(session) for session in service.list_conversations()]
     )
 
 
