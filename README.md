@@ -25,9 +25,9 @@ The repository currently includes:
 - a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
-- a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints;
+- a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints, including conversation listing and transcript retrieval;
 - normalized Server-Sent Events for streamed assistant replies;
-- a small responsive browser chat client served by FastAPI, with local model selection and streaming replies;
+- a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, temporary conversation navigation, generated titles, and individual deletion;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -111,7 +111,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/conversations \
   -d '{"model":"llama3:latest"}'
 ```
 
-Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
+The browser also uses `GET /api/v1/conversations` to list sessions and `GET /api/v1/conversations/{id}` to reload one transcript. Titles are generated from the first user message, and the list is ordered by most recent activity. Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
@@ -143,7 +143,7 @@ See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 
 ## Privacy defaults
 
-The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. CLI conversations are held in memory for the active process, API sessions are held in API process memory, and the browser client keeps visible messages only in the active page; none of these are written to disk or browser storage. Local history and long-term memory will be introduced later as explicit opt-in features.
+The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. CLI conversations are held in memory for the active process, API sessions and their completed messages are held in API process memory, and the browser client retrieves the temporary list and transcript only after local authentication. No conversations are written to disk or browser storage. The list survives a browser refresh or logout while the API process keeps running, but all sessions disappear when the API stops. Durable local history and long-term memory will be introduced later as explicit opt-in features.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 
