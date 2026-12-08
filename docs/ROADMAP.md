@@ -55,7 +55,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Reject cross-origin state-changing requests while retaining same-origin browser and no-Origin CLI requests.
 - [x] Enforce a configurable HTTP request-body size limit, including chunked bodies.
 - [x] Bound simultaneous model generations with a configurable in-process limit.
-- [ ] Add local-client authentication.
+- [x] Require a bearer token for all versioned API routes, with an ephemeral startup token by default.
 - [ ] Keep the local server bound to loopback by default.
 - [x] Add API contract tests for model selection, session lifecycle, context retention, failures, and interrupted turns.
 - [x] Serve an initial same-origin browser chat client from FastAPI without introducing a separate frontend build service.

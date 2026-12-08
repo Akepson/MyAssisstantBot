@@ -9,7 +9,7 @@ from myassistant.config.settings import Settings
 
 
 def test_browser_client_and_assets_are_served_by_the_api() -> None:
-    application = create_app(settings=Settings(_env_file=None))
+    application = create_app(settings=Settings(_env_file=None, environment="test"))
 
     async def fetch_resources() -> tuple[Response, Response, Response]:
         transport = ASGITransport(app=application)
@@ -33,6 +33,8 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
 
     assert script.status_code == 200
     assert "javascript" in script.headers["content-type"]
+    assert 'id="auth-form"' in page.text
+    assert "Authorization" in script.text
     assert 'const API_BASE = "/api/v1";' in script.text
     assert "message.delta" in script.text
     assert "localStorage" not in script.text

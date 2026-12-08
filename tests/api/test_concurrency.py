@@ -51,7 +51,7 @@ def test_model_generations_do_not_exceed_the_configured_limit() -> None:
         application = create_app(
             model_catalog_provider=FakeModelCatalog(),
             llm_provider=provider,
-            settings=Settings(_env_file=None, max_concurrent_generations=2),
+            settings=Settings(_env_file=None, max_concurrent_generations=2, environment="test"),
         )
         transport = ASGITransport(app=application)
         async with AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:

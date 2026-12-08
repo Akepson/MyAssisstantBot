@@ -21,7 +21,7 @@ class OversizedChunkedBody(AsyncByteStream):
 
 
 def _create_app():
-    return create_app(settings=Settings(_env_file=None, max_request_body_bytes=1_024))
+    return create_app(settings=Settings(_env_file=None, max_request_body_bytes=1_024, environment="test"))
 
 
 def test_rejects_request_with_content_length_over_limit() -> None:

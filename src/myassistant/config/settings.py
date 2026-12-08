@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = Field(default=180.0, gt=0, le=3600)
     max_request_body_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
     max_concurrent_generations: int = Field(default=2, ge=1, le=8)
+    api_token: SecretStr | None = None
     persistence_mode: Literal["ephemeral"] = "ephemeral"
 
     @field_validator("ollama_host")
@@ -36,6 +37,19 @@ class Settings(BaseSettings):
         if not normalized.startswith(("http://", "https://")):
             raise ValueError("ollama_host must start with http:// or https://")
         return normalized
+
+    @field_validator("api_token")
+    @classmethod
+    def validate_api_token(cls, value: SecretStr | None) -> SecretStr | None:
+        """Require a strong, header-safe token when one is configured."""
+        if value is None:
+            return value
+        token = value.get_secret_value()
+        if len(token.encode("utf-8")) < 32:
+            raise ValueError("api_token must contain at least 32 bytes.")
+        if not token.isascii() or any(character.isspace() for character in token):
+            raise ValueError("api_token must contain only non-whitespace ASCII characters.")
+        return value
 
 
 @lru_cache(maxsize=1)

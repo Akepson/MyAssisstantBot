@@ -31,7 +31,7 @@ def _create_test_app():
     return create_app(
         model_catalog_provider=FakeModelCatalog(),
         llm_provider=FakeLLMProvider(),
-        settings=Settings(_env_file=None),
+        settings=Settings(_env_file=None, environment="test"),
     )
 
 

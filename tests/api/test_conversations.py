@@ -61,7 +61,7 @@ def _create_app(
     return create_app(
         model_catalog_provider=model_catalog_provider,
         llm_provider=llm_provider,
-        settings=Settings(_env_file=None, default_model="llama3.2"),
+        settings=Settings(_env_file=None, default_model="llama3.2", environment="test"),
     )
 
 

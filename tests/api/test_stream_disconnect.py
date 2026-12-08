@@ -47,7 +47,7 @@ def test_http_disconnect_cancels_provider_and_releases_conversation_turn() -> No
         application = create_app(
             model_catalog_provider=FakeModelCatalog(),
             llm_provider=provider,
-            settings=Settings(_env_file=None),
+            settings=Settings(_env_file=None, environment="test"),
         )
         service = application.state.conversation_service
         session = await service.create_conversation()

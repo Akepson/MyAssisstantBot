@@ -1,5 +1,6 @@
 """Loopback host, same-origin, and request-size protections for the local API."""
 
+import secrets
 from urllib.parse import urlsplit
 
 from starlette.responses import JSONResponse
@@ -165,5 +166,50 @@ class RequestBodySizeLimitMiddleware:
         response = JSONResponse(
             status_code=status_code,
             content={"detail": {"code": code, "message": message}},
+        )
+        await response(scope, receive, send)
+
+
+class ApiTokenMiddleware:
+    """Require a bearer token for every versioned API route."""
+
+    def __init__(self, app: ASGIApp, *, token: str | None) -> None:
+        self.app = app
+        self.expected_token = token.encode("utf-8") if token is not None else None
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        path = scope.get("path", "")
+        protected_path = path == "/api/v1" or path.startswith("/api/v1/")
+        if scope["type"] != "http" or not protected_path or self.expected_token is None:
+            await self.app(scope, receive, send)
+            return
+
+        credentials = [
+            value
+            for name, value in scope.get("headers", [])
+            if name.lower() == b"authorization"
+        ]
+        authorized = False
+        if len(credentials) == 1:
+            scheme, separator, supplied_token = credentials[0].partition(b" ")
+            authorized = (
+                scheme.lower() == b"bearer"
+                and bool(separator)
+                and secrets.compare_digest(supplied_token, self.expected_token)
+            )
+
+        if authorized:
+            await self.app(scope, receive, send)
+            return
+
+        response = JSONResponse(
+            status_code=401,
+            content={
+                "detail": {
+                    "code": "authentication_required",
+                    "message": "A valid local API bearer token is required.",
+                }
+            },
+            headers={"WWW-Authenticate": "Bearer"},
         )
         await response(scope, receive, send)

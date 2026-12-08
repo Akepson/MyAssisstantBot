@@ -13,7 +13,10 @@ Include the affected component, the conditions needed to reproduce the issue, it
 - The intended default is a local service bound to `127.0.0.1`.
 - The API accepts only `127.0.0.1` and `localhost` Host values.
 - State-changing browser requests carrying an `Origin` header must match the request origin; cross-origin and `null` origins are rejected.
-- Requests without an `Origin` header remain supported for local command-line clients. This is not authentication and assumes the API remains bound to loopback.
+- Every `/api/v1` route requires a bearer token, including requests without an `Origin` header. `/health`, the root browser page, and static assets remain public.
+- When no token is configured, a cryptographically random temporary token is generated at startup and printed once to the server terminal. It rotates at restart. A stable token can be configured through `MYASSISTANT_API_TOKEN` in the ignored `.env` file.
+- The browser holds the token only in active page memory and does not use persistent browser storage.
+- The token protects local API routes from clients that do not possess it. It is not a substitute for OS account isolation, and it does not make non-loopback network exposure safe.
 - HTTP request bodies are capped at 256 KiB by default, including requests without a `Content-Length` header.
 - At most two model generations run concurrently by default; additional turns wait for an available slot.
 - Disconnecting a streamed response closes the provider iterator and releases the active conversation turn.

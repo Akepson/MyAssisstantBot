@@ -2,12 +2,19 @@
 
 const API_BASE = "/api/v1";
 const state = {
+  apiToken: null,
   conversationId: null,
   active: false,
   abortController: null,
 };
 
 const elements = {
+  authForm: document.getElementById("auth-form"),
+  authPanel: document.getElementById("auth-form"),
+  authTokenInput: document.getElementById("auth-token-input"),
+  authHelp: document.getElementById("auth-help"),
+  authSubmitButton: document.getElementById("auth-submit-button"),
+  authToggleButton: document.getElementById("auth-toggle-button"),
   statusDot: document.getElementById("status-dot"),
   connectionLabel: document.getElementById("connection-label"),
   modelSelect: document.getElementById("model-select"),
@@ -26,6 +33,28 @@ function setConnectionStatus(message, status) {
   elements.statusDot.className = "status-dot" + (status ? " " + status : "");
 }
 
+function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (state.apiToken) headers.set("Authorization", "Bearer " + state.apiToken);
+  return fetch(url, { ...options, headers });
+}
+
+function requireAuthentication(message) {
+  state.apiToken = null;
+  state.conversationId = null;
+  elements.modelSelect.replaceChildren();
+  const option = document.createElement("option");
+  option.value = "";
+  option.textContent = "Authentification requise";
+  elements.modelSelect.append(option);
+  elements.authPanel.hidden = false;
+  elements.authHelp.textContent = message;
+  elements.authTokenInput.value = "";
+  elements.authToggleButton.hidden = true;
+  setConnectionStatus("Authentification requise", "");
+  updateControls();
+}
+
 function showNotice(message) {
   elements.notice.textContent = message;
   elements.notice.hidden = false;
@@ -37,13 +66,14 @@ function clearNotice() {
 }
 
 function updateControls() {
-  const hasModels = elements.modelSelect.options.length > 0
+  const hasModels = Boolean(state.apiToken) && elements.modelSelect.options.length > 0
     && elements.modelSelect.value !== "";
   elements.messageInput.disabled = state.active || !hasModels;
   elements.sendButton.disabled = state.active || !hasModels
     || elements.messageInput.value.trim() === "";
   elements.modelSelect.disabled = state.active || Boolean(state.conversationId) || !hasModels;
-  elements.newChatButton.disabled = state.active;
+  elements.newChatButton.disabled = state.active || !state.apiToken;
+  elements.authToggleButton.disabled = state.active;
   elements.stopButton.hidden = !state.active;
 }
 
@@ -86,6 +116,10 @@ function resizeComposer() {
 }
 
 async function apiErrorMessage(response) {
+  if (response.status === 401) {
+    requireAuthentication("Jeton refusé. Vérifiez le jeton affiché dans le terminal du serveur.");
+    return "Authentification requise : reconnectez-vous avec le jeton local.";
+  }
   let payload;
   try {
     payload = await response.json();
@@ -99,11 +133,16 @@ async function apiErrorMessage(response) {
 }
 
 async function loadModels() {
+  if (!state.apiToken) {
+    setConnectionStatus("Authentification requise", "");
+    updateControls();
+    return;
+  }
   try {
     const health = await fetch("/health", { headers: { Accept: "application/json" } });
     if (!health.ok) throw new Error("L’API locale ne répond pas correctement.");
 
-    const response = await fetch(API_BASE + "/models", {
+    const response = await apiFetch(API_BASE + "/models", {
       headers: { Accept: "application/json" },
     });
     if (!response.ok) throw new Error(await apiErrorMessage(response));
@@ -119,6 +158,10 @@ async function loadModels() {
       elements.modelSelect.append(option);
     }
 
+    elements.authPanel.hidden = true;
+    elements.authToggleButton.hidden = false;
+    elements.authTokenInput.value = "";
+
     if (models.length === 0) {
       const option = document.createElement("option");
       option.value = "";
@@ -127,23 +170,27 @@ async function loadModels() {
       setConnectionStatus("Installez un modèle Ollama", "error");
       showNotice("Aucun modèle local n’est disponible. Installez-en un avec la commande ollama pull.");
     } else {
-      setConnectionStatus("API locale connectée", "ready");
+      setConnectionStatus("API locale authentifiée", "ready");
       clearNotice();
     }
   } catch (error) {
-    elements.modelSelect.replaceChildren();
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = "API indisponible";
-    elements.modelSelect.append(option);
-    setConnectionStatus("API inaccessible", "error");
-    showNotice(error instanceof Error ? error.message : "Impossible de joindre l’API locale.");
+    if (!state.apiToken) {
+      setConnectionStatus("Authentification requise", "");
+    } else {
+      elements.modelSelect.replaceChildren();
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "API indisponible";
+      elements.modelSelect.append(option);
+      setConnectionStatus("API inaccessible", "error");
+      showNotice(error instanceof Error ? error.message : "Impossible de joindre l’API locale.");
+    }
   }
   updateControls();
 }
 
 async function createConversation() {
-  const response = await fetch(API_BASE + "/conversations", {
+  const response = await apiFetch(API_BASE + "/conversations", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ model: elements.modelSelect.value }),
@@ -156,7 +203,7 @@ async function createConversation() {
 
 async function deleteCurrentConversation() {
   if (!state.conversationId) return;
-  const response = await fetch(
+  const response = await apiFetch(
     API_BASE + "/conversations/" + encodeURIComponent(state.conversationId),
     { method: "DELETE" },
   );
@@ -226,7 +273,7 @@ async function sendMessage(content) {
     createMessage("user", content, false);
     assistantMessage = createMessage("assistant", "Réflexion en cours…", true);
 
-    const response = await fetch(
+    const response = await apiFetch(
       API_BASE + "/conversations/" + encodeURIComponent(state.conversationId) + "/messages",
       {
         method: "POST",
@@ -285,6 +332,32 @@ async function sendMessage(content) {
   }
 }
 
+elements.authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const token = elements.authTokenInput.value.trim();
+  if (token.length < 32) {
+    elements.authHelp.textContent = "Le jeton doit contenir au moins 32 caractères.";
+    return;
+  }
+  state.apiToken = token;
+  elements.authHelp.textContent = "Vérification du jeton…";
+  elements.authSubmitButton.disabled = true;
+  await loadModels();
+  elements.authSubmitButton.disabled = false;
+  if (state.apiToken) elements.messageInput.focus();
+});
+
+elements.authToggleButton.addEventListener("click", async () => {
+  if (state.active) return;
+  try {
+    await deleteCurrentConversation();
+  } catch {
+    state.conversationId = null;
+  }
+  requireAuthentication("Vous êtes déconnecté. Collez le jeton du terminal pour vous reconnecter.");
+  resetConversationView();
+});
+
 elements.form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const content = elements.messageInput.value.trim();
@@ -326,5 +399,5 @@ document.querySelectorAll("[data-prompt]").forEach((button) => {
   });
 });
 
-loadModels();
+setConnectionStatus("Authentification requise", "");
 resizeComposer();

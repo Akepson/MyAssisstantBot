@@ -94,12 +94,19 @@ uv run mypy
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/` for the browser chat client. The API reference is at `http://127.0.0.1:8000/docs`, the health check at `http://127.0.0.1:8000/health`, and installed models are listed as JSON at `http://127.0.0.1:8000/api/v1/models`.
+Open `http://127.0.0.1:8000/` for the browser chat client and paste the temporary bearer token shown in the server terminal. The health check at `http://127.0.0.1:8000/health` remains public. The API reference is at `http://127.0.0.1:8000/docs`; versioned API calls require the bearer token.
+
+For command-line requests from another terminal, copy the token printed by the server and export it in that shell (or use the same value configured in `.env`):
+
+```bash
+export MYASSISTANT_API_TOKEN='<paste the local API token here>'
+```
 
 Create an ephemeral conversation with an installed model:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/conversations \
+  -H "Authorization: Bearer $MYASSISTANT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"model":"llama3:latest"}'
 ```
@@ -108,13 +115,14 @@ Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
+  -H "Authorization: Bearer $MYASSISTANT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"content":"Bonjour !"}'
 ```
 
-The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete an in-memory conversation with `DELETE /api/v1/conversations/{id}`. Sessions and messages are held only in the API process memory and disappear when it stops.
+The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete an in-memory conversation with `DELETE /api/v1/conversations/{id}` and the same `Authorization` header. Sessions and messages are held only in the API process memory and disappear when it stops.
 
-The API binds to loopback in this example. It also rejects untrusted Host headers and cross-origin state-changing browser requests. These checks are not authentication; requests without an Origin header remain available for local command-line clients. Do not expose the API to your network or the Internet until remote access has authentication, TLS, and an explicit security review.
+The API binds to loopback in this example. It rejects untrusted Host headers and cross-origin state-changing browser requests. Every `/api/v1` endpoint also requires a bearer token. By default, a temporary token is generated at server startup and printed in the terminal; paste it into the browser's local-connection panel. The token rotates when the server restarts. To keep a stable token, generate one with `openssl rand -hex 32` and set `MYASSISTANT_API_TOKEN` in your ignored `.env` file. The browser keeps the token only in page memory. Keep the loopback bind; this local token is not a reason to expose the API to your network or the Internet.
 
 ## Configuration
 
@@ -128,6 +136,7 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
+| `MYASSISTANT_API_TOKEN` | generated at startup | Optional persistent bearer token; keep it secret in `.env` |
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
 
 See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.

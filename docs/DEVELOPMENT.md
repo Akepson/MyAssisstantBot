@@ -99,6 +99,7 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
+| `MYASSISTANT_API_TOKEN` | generated at startup | Optional persistent bearer token; keep it secret in `.env` |
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
 
 The context setting is a message-count limit, not a token counter. The engine keeps the first system instruction and the most recent messages within this bound. A provider-aware token budget will be considered separately. The request timeout bounds the full streaming turn; timed-out requests return a readable error and are not added to the active chat history.
@@ -123,10 +124,17 @@ Start the API with Uvicorn, then open http://127.0.0.1:8000/ in your browser. Th
 
 The client is served by the same FastAPI origin under the root and /assets paths. Its messages and conversation identifier live only in page memory: the client does not use localStorage, sessionStorage, cookies, or a separate frontend service. Starting a new discussion deletes the current API session. Closing the page drops the browser-side state; sessions still remain in server memory until explicitly deleted or the API process stops.
 
+In the terminal where you run `curl`, export the token shown by the server (or use the same value configured in `.env`):
+
+```bash
+export MYASSISTANT_API_TOKEN='<paste the local API token here>'
+```
+
 Create a conversation:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/conversations \
+  -H "Authorization: Bearer $MYASSISTANT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"model":"llama3:latest"}'
 ```
@@ -135,6 +143,7 @@ Send a message and keep the stream unbuffered (replace `CONVERSATION_ID` with th
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
+  -H "Authorization: Bearer $MYASSISTANT_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"content":"Bonjour !"}'
 ```
@@ -142,12 +151,15 @@ curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messa
 Delete the session when you are finished:
 
 ```bash
-curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID
+curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID \
+  -H "Authorization: Bearer $MYASSISTANT_API_TOKEN"
 ```
 
 Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service and ASGI-disconnect levels. The ASGI test confirms that a disconnected response closes the provider iterator, marks the active turn as cancelled, and does not commit partial output. The browser Stop button has also been manually verified against the local Ollama model.
 
-The API example binds to loopback. The app accepts Host values for 127.0.0.1 and localhost, rejects other Host values, and rejects cross-origin POST, PUT, PATCH, and DELETE requests. Same-origin browser requests continue to work. Requests without an Origin header are accepted for local command-line clients such as curl; this behavior is not authentication. Request bodies are capped at 256 KiB by default, including streamed bodies without a Content-Length header. At most two Ollama generations run at once by default; additional turns wait for a generation slot. Both limits are configurable through the settings above. Keep the loopback bind and do not expose the API or browser client to a network at this stage.
+The API example binds to loopback. The app accepts Host values for 127.0.0.1 and localhost, rejects other Host values, and rejects cross-origin POST, PUT, PATCH, and DELETE requests. Every `/api/v1` endpoint requires a bearer token, including requests from `curl` without an Origin header. `/health`, the root page, and static browser assets remain public so the client can show its login screen. Request bodies are capped at 256 KiB by default, including streamed bodies without a Content-Length header. At most two Ollama generations run at once by default; additional turns wait for a generation slot. Both limits are configurable through the settings above.
+
+When `MYASSISTANT_API_TOKEN` is not set, the API generates a temporary token on each startup and prints it once in the server terminal. Paste it into the browser's **Connexion locale** field. The browser keeps the token only in the active page memory; refreshing the page requires entering it again. The token changes when the server restarts. For a stable local token, generate one with `openssl rand -hex 32` and add `MYASSISTANT_API_TOKEN=<token>` to `.env`. Never commit `.env` or paste the token into source code. For `curl`, export `MYASSISTANT_API_TOKEN` in the same shell and send `Authorization: Bearer $MYASSISTANT_API_TOKEN` with every `/api/v1` request. Keep the loopback bind and do not expose the API or browser client to a network at this stage.
 
 ## Before opening a pull request
 

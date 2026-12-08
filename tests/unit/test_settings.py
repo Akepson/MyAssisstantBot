@@ -12,6 +12,7 @@ def test_privacy_friendly_defaults() -> None:
     assert settings.persistence_mode == "ephemeral"
     assert settings.ollama_host == "http://127.0.0.1:11434"
     assert settings.environment == "development"
+    assert settings.api_token is None
     assert settings.max_request_body_bytes == 262_144
     assert settings.max_concurrent_generations == 2
 
@@ -74,3 +75,13 @@ def test_concurrent_generation_limit_can_be_configured() -> None:
 def test_concurrent_generation_limit_rejects_unreasonable_values() -> None:
     with pytest.raises(ValidationError, match="max_concurrent_generations"):
         Settings(_env_file=None, max_concurrent_generations=0)
+
+
+def test_api_token_requires_at_least_32_bytes() -> None:
+    with pytest.raises(ValidationError, match="api_token"):
+        Settings(_env_file=None, api_token="too-short")
+
+
+def test_api_token_rejects_whitespace() -> None:
+    with pytest.raises(ValidationError, match="api_token"):
+        Settings(_env_file=None, api_token="a" * 31 + " ")

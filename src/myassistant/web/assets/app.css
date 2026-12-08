@@ -356,3 +356,40 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
   .privacy-note { font-size: 9px; line-height: 1.5; }
   .new-chat-button { font-size: 11px; }
 }
+
+
+.auth-panel {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 25px;
+  padding: 14px;
+  border: 1px solid rgba(167, 215, 187, 0.2);
+  border-radius: 14px;
+  background: rgba(167, 215, 187, 0.045);
+}
+
+.auth-copy { display: grid; gap: 5px; }
+.auth-copy strong { color: #dce8e0; font-size: 12px; }
+.auth-copy span { color: var(--muted); font-size: 10px; line-height: 1.5; }
+
+.auth-token-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: #edf3ef;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+.auth-token-input::placeholder { color: #73827d; }
+.auth-token-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+@media (max-width: 680px) {
+  .auth-panel { grid-template-columns: 1fr; gap: 10px; padding: 12px; }
+  .auth-panel .button { width: 100%; }
+}

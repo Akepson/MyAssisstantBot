@@ -8,6 +8,7 @@ from httpx import ASGITransport, AsyncClient
 
 from myassistant.api.app import create_app
 from myassistant.application.ports.errors import LLMProviderError
+from myassistant.config.settings import Settings
 from myassistant.domain.models.available_model import AvailableModel
 
 
@@ -41,6 +42,7 @@ def _request_models(application: FastAPI) -> tuple[int, dict[str, object]]:
 
 def test_models_endpoint_returns_installed_model_metadata() -> None:
     application = create_app(
+        settings=Settings(_env_file=None, environment="test"),
         model_catalog_provider=FakeModelCatalog(
             [
                 AvailableModel(

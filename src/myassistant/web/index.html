@@ -28,8 +28,9 @@
         <div class="topbar-actions">
           <div class="connection-status" aria-live="polite">
             <span class="status-dot" id="status-dot"></span>
-            <span id="connection-label">Connexion à l’API…</span>
+            <span id="connection-label">Authentification requise</span>
           </div>
+          <button class="button button-quiet" id="auth-toggle-button" type="button" hidden>Déconnexion</button>
           <button class="button button-quiet new-chat-button" id="new-chat-button" type="button">
             <span aria-hidden="true">＋</span>
             Nouvelle discussion
@@ -38,6 +39,25 @@
       </header>
 
       <main class="workspace">
+        <form class="auth-panel" id="auth-form">
+          <div class="auth-copy">
+            <strong>Connexion locale</strong>
+            <span id="auth-help">Collez le jeton affiché dans le terminal au démarrage de l’API.</span>
+          </div>
+          <label class="sr-only" for="auth-token-input">Jeton d’accès local</label>
+          <input
+            id="auth-token-input"
+            class="auth-token-input"
+            type="password"
+            minlength="32"
+            placeholder="Jeton d’accès local"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          >
+          <button class="button button-send" id="auth-submit-button" type="submit">Se connecter</button>
+        </form>
+
         <section class="conversation-panel" aria-label="Discussion avec l’assistant">
           <div class="conversation-heading">
             <div>

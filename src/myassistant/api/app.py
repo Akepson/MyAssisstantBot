@@ -1,5 +1,9 @@
 """FastAPI application factory."""
 
+import logging
+import secrets
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -12,6 +16,7 @@ from myassistant.api.routes.conversations import router as conversations_router
 from myassistant.api.routes.health import router as health_router
 from myassistant.api.routes.models import router as models_router
 from myassistant.api.security import (
+    ApiTokenMiddleware,
     RequestBodySizeLimitMiddleware,
     SameOriginMiddleware,
 )
@@ -22,6 +27,7 @@ from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.logging.setup import configure_logging
 
+logger = logging.getLogger(__name__)
 WEB_DIRECTORY = Path(__file__).resolve().parent.parent / "web"
 LOCAL_ALLOWED_HOSTS = ["127.0.0.1", "localhost"]
 
@@ -40,6 +46,28 @@ def create_app(
     docs_enabled = active_settings.environment != "production"
     configure_logging(active_settings.log_level)
 
+    configured_token = (
+        active_settings.api_token.get_secret_value()
+        if active_settings.api_token is not None
+        else None
+    )
+    generated_token = configured_token is None and active_settings.environment != "test"
+    access_token = (
+        configured_token
+        if configured_token is not None
+        else secrets.token_urlsafe(32) if generated_token else None
+    )
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        if generated_token:
+            logger.warning(
+                "Generated temporary local API token. Copy it into the browser or "
+                "your API client; it changes when the server restarts: %s",
+                access_token,
+            )
+        yield
+
     application = FastAPI(
         title="MyAssisstantBot API",
         description="A local-first personal assistant API.",
@@ -47,11 +75,14 @@ def create_app(
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        lifespan=lifespan,
     )
+    application.state.api_token = access_token
     application.add_middleware(
         RequestBodySizeLimitMiddleware,
         max_body_bytes=active_settings.max_request_body_bytes,
     )
+    application.add_middleware(ApiTokenMiddleware, token=access_token)
     application.add_middleware(SameOriginMiddleware)
     application.add_middleware(
         TrustedHostMiddleware,
