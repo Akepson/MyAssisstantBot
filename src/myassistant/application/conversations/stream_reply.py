@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 
 from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.context import select_context
@@ -43,7 +43,7 @@ class StreamAssistantReply:
         *,
         model: str,
         messages: Sequence[ChatMessage],
-    ) -> AsyncIterator[AssistantStreamEvent]:
+    ) -> AsyncGenerator[AssistantStreamEvent, None]:
         """Stream a reply and convert provider output into stable application events.
 
         The caller owns the session history. It should append the returned assistant

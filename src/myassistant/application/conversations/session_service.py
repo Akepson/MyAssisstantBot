@@ -1,7 +1,7 @@
 """Ephemeral conversation session orchestration shared by API clients."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -144,8 +144,6 @@ class ConversationSessionService:
         session: ConversationSession,
     ) -> AsyncIterator[AssistantStreamEvent]:
         """Run at most the configured number of generations at the same time."""
-        from myassistant.application.async_iterators import close_async_iterator
-
         conversation = session.conversation
         assistant_events = self._assistant.execute(
             model=session.model,
@@ -165,7 +163,7 @@ class ConversationSessionService:
             raise
         finally:
             # Explicitly close the engine stream so its provider can release resources.
-            await close_async_iterator(assistant_events)
+            await assistant_events.aclose()
             if conversation.active_turn is not None:
                 conversation.cancel_active_turn()
 
