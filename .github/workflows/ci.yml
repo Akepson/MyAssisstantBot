@@ -54,5 +54,8 @@ jobs:
       - name: Check types
         run: uv run mypy
 
+      - name: Check browser JavaScript syntax
+        run: node --check src/myassistant/web/assets/app.js
+
       - name: Run tests
         run: uv run pytest --cov --cov-report=term-missing
