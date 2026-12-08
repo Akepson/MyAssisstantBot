@@ -149,6 +149,17 @@ function renderConversationList() {
       void openConversation(conversation.id);
     });
 
+    const renameButton = document.createElement("button");
+    renameButton.type = "button";
+    renameButton.className = "conversation-rename";
+    renameButton.textContent = "✎";
+    renameButton.setAttribute("aria-label", "Renommer la discussion : " + conversation.title);
+    renameButton.title = "Renommer cette discussion";
+    renameButton.disabled = state.active;
+    renameButton.addEventListener("click", () => {
+      void renameConversation(conversation.id, conversation.title);
+    });
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "conversation-delete";
@@ -160,7 +171,7 @@ function renderConversationList() {
       void deleteConversation(conversation.id, conversation.title);
     });
 
-    row.append(openButton, deleteButton);
+    row.append(openButton, renameButton, deleteButton);
     elements.conversationList.append(row);
   }
   updateControls();
@@ -200,7 +211,7 @@ function renderConversationDetail(conversation) {
   scrollToLatestMessage();
 }
 
-async function openConversation(conversationId) {
+async async function openConversation(conversationId) {
   if (state.active || conversationId === state.conversationId) return;
   state.active = true;
   updateControls();
@@ -232,6 +243,54 @@ async function openConversation(conversationId) {
     showNotice(error instanceof Error
       ? error.message
       : "Impossible d’ouvrir cette discussion.");
+  } finally {
+    state.active = false;
+    updateControls();
+  }
+}
+
+async function renameConversation(conversationId, currentTitle) {
+  if (state.active) return;
+
+  const proposedTitle = window.prompt("Nouveau titre de la discussion :", currentTitle);
+  if (proposedTitle === null) return;
+
+  const title = proposedTitle.trim().replace(/\s+/g, " ");
+  if (!title) {
+    showNotice("Le titre ne peut pas être vide.");
+    return;
+  }
+  if (title.length > 80) {
+    showNotice("Le titre ne peut pas dépasser 80 caractères.");
+    return;
+  }
+  if (title === currentTitle) return;
+
+  state.active = true;
+  updateControls();
+  clearNotice();
+
+  try {
+    const response = await apiFetch(
+      API_BASE + "/conversations/" + encodeURIComponent(conversationId),
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ title }),
+      },
+    );
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+
+    const renamed = await response.json();
+    state.conversations = state.conversations.map((conversation) =>
+      conversation.id === conversationId ? { ...conversation, ...renamed } : conversation
+    );
+    renderConversationList();
+    setConnectionStatus("Discussion renommée", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error
+      ? error.message
+      : "Impossible de renommer cette discussion.");
   } finally {
     state.active = false;
     updateControls();

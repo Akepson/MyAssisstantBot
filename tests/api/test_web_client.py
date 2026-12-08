@@ -40,6 +40,8 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
     assert 'API_BASE + "/conversations"' in script.text
     assert 'API_BASE + "/conversations/"' in script.text
     assert "openConversation" in script.text
-    assert "localStorage" not in script.text
+    assert "renameConversation" in script.text
+    assert 'method: "PATCH"' in script.text
+    assert ".conversation-rename" in stylesheet.text
     assert "localStorage" not in script.text
     assert "sessionStorage" not in script.text

@@ -563,3 +563,35 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
   .conversation-item { padding: 8px; }
   .conversation-delete { width: 25px; flex-basis: 25px; }
 }
+
+
+.conversation-rename,
+.conversation-delete {
+  width: 26px;
+  min-height: 30px;
+  flex: 0 0 26px;
+  align-self: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #788780;
+  font-size: 15px;
+}
+
+.conversation-rename:hover:not(:disabled) {
+  border-color: rgba(167, 215, 187, 0.22);
+  background: rgba(167, 215, 187, 0.07);
+  color: var(--accent);
+}
+
+.conversation-delete {
+  font-size: 18px;
+}
+
+@media (max-width: 760px) {
+  .conversation-rename,
+  .conversation-delete {
+    width: 25px;
+    flex-basis: 25px;
+  }
+}
