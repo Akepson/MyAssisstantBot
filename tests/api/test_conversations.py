@@ -334,3 +334,56 @@ def test_get_unknown_conversation_returns_404() -> None:
 
     assert status_code == 404
     assert payload["detail"]["code"] == "conversation_not_found"
+
+
+def test_rename_conversation_updates_list_and_detail() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[dict[str, object], dict[str, object]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            renamed = await client.patch(
+                f"/api/v1/conversations/{conversation_id}",
+                json={"title": "  Revue\tdu projet MyAssisstantBot  "},
+            )
+            assert renamed.status_code == 200
+            listing = await client.get("/api/v1/conversations")
+            detail = await client.get(f"/api/v1/conversations/{conversation_id}")
+            return listing.json(), detail.json()
+
+    listing, detail = asyncio.run(run())
+
+    assert listing["conversations"][0]["title"] == "Revue du projet MyAssisstantBot"
+    assert detail["title"] == "Revue du projet MyAssisstantBot"
+
+
+def test_rename_conversation_rejects_blank_title_and_unknown_id() -> None:
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+    )
+
+    async def run() -> tuple[int, int]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            invalid = await client.patch(
+                f"/api/v1/conversations/{conversation_id}",
+                json={"title": "  \n "},
+            )
+            missing = await client.patch(
+                f"/api/v1/conversations/{uuid4()}",
+                json={"title": "A valid title"},
+            )
+            return invalid.status_code, missing.status_code
+
+    invalid_status, missing_status = asyncio.run(run())
+
+    assert invalid_status == 422
+    assert missing_status == 404

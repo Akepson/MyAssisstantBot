@@ -86,6 +86,21 @@ class ConversationDetailResponse(ConversationSummaryResponse):
     messages: list[ConversationMessageResponse]
 
 
+class RenameConversationRequest(BaseModel):
+    """A user-provided title for a temporary conversation."""
+
+    title: str = Field(min_length=1, max_length=80)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        """Trim surrounding whitespace and reject empty titles."""
+        normalized = " ".join(value.split())
+        if not normalized:
+            raise ValueError("Conversation title cannot be empty.")
+        return normalized
+
+
 class MessageRequest(BaseModel):
     """A user message submitted to an in-memory conversation."""
 

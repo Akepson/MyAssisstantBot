@@ -1,6 +1,6 @@
 """Ephemeral conversation session orchestration shared by API clients."""
 
-import asyncio  # noqa: I001
+import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
@@ -107,6 +107,17 @@ class ConversationSessionService:
                 reverse=True,
             )
         )
+
+    def rename_conversation(self, conversation_id: UUID, title: str) -> ConversationSession:
+        """Replace a temporary conversation title with a normalized user-provided title."""
+        session = self.get_session(conversation_id)
+        normalized_title = " ".join(title.split())
+        if not normalized_title:
+            raise ValueError("Conversation title cannot be empty.")
+        if len(normalized_title) > 80:
+            raise ValueError("Conversation title cannot exceed 80 characters.")
+        session.title = normalized_title
+        return session
 
     def get_session(self, conversation_id: UUID) -> ConversationSession:
         """Return a session or raise a safe not-found error."""

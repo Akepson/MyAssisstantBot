@@ -97,6 +97,33 @@ def test_conversation_title_is_truncated_to_a_readable_length() -> None:
     assert title.endswith("…")
 
 
+def test_manual_conversation_rename_normalizes_whitespace() -> None:
+    service = _service()
+
+    async def run() -> str:
+        session = await service.create_conversation()
+        renamed = service.rename_conversation(
+            session.conversation.id,
+            "  Réunion\n\tavec   l'équipe  ",
+        )
+        return renamed.title
+
+    assert asyncio.run(run()) == "Réunion avec l'équipe"
+
+
+def test_manual_conversation_rename_rejects_empty_and_overlong_titles() -> None:
+    service = _service()
+
+    async def run() -> None:
+        session = await service.create_conversation()
+        with pytest.raises(ValueError, match="cannot be empty"):
+            service.rename_conversation(session.conversation.id, " \n\t ")
+        with pytest.raises(ValueError, match="80 characters"):
+            service.rename_conversation(session.conversation.id, "x" * 81)
+
+    asyncio.run(run())
+
+
 def test_conversation_list_is_ordered_by_recent_activity() -> None:
     service = _service()
 

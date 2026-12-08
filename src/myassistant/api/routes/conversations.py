@@ -18,6 +18,7 @@ from myassistant.api.schemas import (
     ConversationSummaryResponse,
     CreateConversationRequest,
     MessageRequest,
+    RenameConversationRequest,
 )
 from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.events import (
@@ -93,6 +94,28 @@ def get_conversation(
             _conversation_message_response(message) for message in session.conversation.messages
         ],
     )
+
+
+@router.patch("/{conversation_id}", response_model=ConversationSummaryResponse)
+def rename_conversation(
+    conversation_id: UUID,
+    payload: RenameConversationRequest,
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> ConversationSummaryResponse:
+    """Rename one temporary conversation."""
+    try:
+        session = service.rename_conversation(conversation_id, payload.title)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "conversation_not_found", "message": str(exc)},
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"code": "invalid_conversation_title", "message": str(exc)},
+        ) from exc
+    return _conversation_summary(session)
 
 
 @router.post("/{conversation_id}/messages")
