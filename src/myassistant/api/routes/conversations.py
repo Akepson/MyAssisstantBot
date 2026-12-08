@@ -132,6 +132,6 @@ async def _encode_sse(
             else:
                 continue
 
-            yield f"event: {event_name}\\ndata: {json.dumps(payload, ensure_ascii=False)}\\n\\n"
+            yield f"event: {event_name}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
     finally:
         await close_async_iterator(events)

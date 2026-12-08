@@ -86,9 +86,10 @@ def test_create_conversation_and_stream_multiple_messages() -> None:
             )
             assert first.status_code == 200
             assert first.headers["content-type"].startswith("text/event-stream")
-            assert "event: message.started" in first.text
-            assert "event: message.delta" in first.text
-            assert "event: message.completed" in first.text
+            assert "event: message.started\ndata: " in first.text
+            assert "event: message.delta\ndata: " in first.text
+            assert "event: message.completed\ndata: " in first.text
+            assert "\n\n" in first.text
             assert '"content": "Bonjour !"' in first.text
 
             second = await client.post(
