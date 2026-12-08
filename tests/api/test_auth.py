@@ -8,7 +8,6 @@ from myassistant.api.app import create_app
 from myassistant.config.settings import Settings
 from myassistant.domain.models.available_model import AvailableModel
 
-
 TOKEN = "test-api-token-0123456789-abcdefghijklmnop"
 
 
