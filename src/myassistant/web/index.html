@@ -58,7 +58,18 @@
           <button class="button button-send" id="auth-submit-button" type="submit">Se connecter</button>
         </form>
 
-        <section class="conversation-panel" aria-label="Discussion avec l’assistant">
+        <div class="conversation-layout">
+          <aside class="conversation-sidebar" aria-label="Historique temporaire des discussions">
+            <div class="sidebar-heading">
+              <h2>Discussions</h2>
+              <span id="conversation-count">0</span>
+            </div>
+            <div class="conversation-list" id="conversation-list" role="list">
+              <p class="conversation-empty">Connectez-vous pour charger vos discussions.</p>
+            </div>
+          </aside>
+
+          <section class="conversation-panel" aria-label="Discussion avec l’assistant">
           <div class="conversation-heading">
             <div>
               <p class="eyebrow">ASSISTANT PERSONNEL</p>
@@ -117,9 +128,10 @@
           </form>
           <p class="privacy-note">
             <span aria-hidden="true">◈</span>
-            Discussion temporaire : rien n’est sauvegardé dans le navigateur ou sur disque.
+            Discussions temporaires : elles restent en mémoire sur le serveur et disparaissent à son redémarrage.
           </p>
-        </section>
+          </section>
+        </div>
       </main>
     </div>
   </body>

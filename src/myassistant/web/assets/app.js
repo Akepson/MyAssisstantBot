@@ -4,6 +4,7 @@ const API_BASE = "/api/v1";
 const state = {
   apiToken: null,
   conversationId: null,
+  conversations: [],
   active: false,
   abortController: null,
 };
@@ -19,6 +20,8 @@ const elements = {
   connectionLabel: document.getElementById("connection-label"),
   modelSelect: document.getElementById("model-select"),
   newChatButton: document.getElementById("new-chat-button"),
+  conversationList: document.getElementById("conversation-list"),
+  conversationCount: document.getElementById("conversation-count"),
   messageList: document.getElementById("message-list"),
   welcomeCard: document.getElementById("welcome-card"),
   notice: document.getElementById("notice"),
@@ -42,6 +45,8 @@ function apiFetch(url, options = {}) {
 function requireAuthentication(message) {
   state.apiToken = null;
   state.conversationId = null;
+  state.conversations = [];
+  renderConversationList();
   elements.modelSelect.replaceChildren();
   const option = document.createElement("option");
   option.value = "";
@@ -75,6 +80,9 @@ function updateControls() {
   elements.newChatButton.disabled = state.active || !state.apiToken;
   elements.authToggleButton.disabled = state.active;
   elements.stopButton.hidden = !state.active;
+  elements.conversationList.querySelectorAll("button").forEach((button) => {
+    button.disabled = state.active;
+  });
 }
 
 function scrollToLatestMessage() {
@@ -82,12 +90,175 @@ function scrollToLatestMessage() {
 }
 
 function resetConversationView() {
+  state.conversationId = null;
   elements.messageList.replaceChildren(elements.welcomeCard);
   elements.welcomeCard.hidden = false;
   clearNotice();
   elements.messageInput.value = "";
   resizeComposer();
   updateControls();
+}
+
+
+
+function formatConversationDate(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function renderConversationList() {
+  elements.conversationList.replaceChildren();
+  elements.conversationCount.textContent = String(state.conversations.length);
+
+  if (state.conversations.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "conversation-empty";
+    empty.textContent = "Aucune discussion temporaire.";
+    elements.conversationList.append(empty);
+    return;
+  }
+
+  for (const conversation of state.conversations) {
+    const row = document.createElement("div");
+    row.className = "conversation-row";
+    row.setAttribute("role", "listitem");
+
+    const openButton = document.createElement("button");
+    openButton.type = "button";
+    openButton.className = "conversation-item";
+    if (conversation.id === state.conversationId) {
+      openButton.classList.add("conversation-item-active");
+      openButton.setAttribute("aria-current", "page");
+    }
+    openButton.disabled = state.active;
+
+    const title = document.createElement("span");
+    title.className = "conversation-item-title";
+    title.textContent = conversation.title;
+
+    const meta = document.createElement("span");
+    meta.className = "conversation-item-meta";
+    meta.textContent = conversation.model + " · " + formatConversationDate(conversation.updated_at);
+
+    openButton.append(title, meta);
+    openButton.addEventListener("click", () => {
+      void openConversation(conversation.id);
+    });
+
+    const deleteButton = document.createElement("button");
+    deleteButton.type = "button";
+    deleteButton.className = "conversation-delete";
+    deleteButton.textContent = "×";
+    deleteButton.setAttribute("aria-label", "Supprimer la discussion : " + conversation.title);
+    deleteButton.title = "Supprimer cette discussion";
+    deleteButton.disabled = state.active;
+    deleteButton.addEventListener("click", () => {
+      void deleteConversation(conversation.id, conversation.title);
+    });
+
+    row.append(openButton, deleteButton);
+    elements.conversationList.append(row);
+  }
+  updateControls();
+}
+
+async function loadConversations() {
+  if (!state.apiToken) return;
+  try {
+    const response = await apiFetch(API_BASE + "/conversations", {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    const payload = await response.json();
+    state.conversations = Array.isArray(payload.conversations) ? payload.conversations : [];
+    renderConversationList();
+  } catch (error) {
+    if (state.apiToken) {
+      showNotice(error instanceof Error
+        ? error.message
+        : "Impossible de charger les discussions temporaires.");
+    }
+  }
+}
+
+function renderConversationDetail(conversation) {
+  elements.messageList.replaceChildren();
+  if (conversation.messages.length === 0) {
+    elements.welcomeCard.hidden = false;
+    elements.messageList.append(elements.welcomeCard);
+    return;
+  }
+
+  elements.welcomeCard.hidden = true;
+  for (const message of conversation.messages) {
+    createMessage(message.role, message.content, false);
+  }
+  scrollToLatestMessage();
+}
+
+async function openConversation(conversationId) {
+  if (state.active || conversationId === state.conversationId) return;
+  state.active = true;
+  updateControls();
+  clearNotice();
+
+  try {
+    const response = await apiFetch(
+      API_BASE + "/conversations/" + encodeURIComponent(conversationId),
+      { headers: { Accept: "application/json" } },
+    );
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    const conversation = await response.json();
+
+    state.conversationId = conversation.id;
+    const hasModelOption = Array.from(elements.modelSelect.options)
+      .some((option) => option.value === conversation.model);
+    if (!hasModelOption) {
+      const option = document.createElement("option");
+      option.value = conversation.model;
+      option.textContent = conversation.model;
+      elements.modelSelect.append(option);
+    }
+    elements.modelSelect.value = conversation.model;
+    renderConversationDetail(conversation);
+    elements.messageInput.value = "";
+    setConnectionStatus("Discussion chargée", "ready");
+    await loadConversations();
+  } catch (error) {
+    showNotice(error instanceof Error
+      ? error.message
+      : "Impossible d’ouvrir cette discussion.");
+  } finally {
+    state.active = false;
+    updateControls();
+  }
+}
+
+async function deleteConversation(conversationId, title) {
+  if (state.active) return;
+  if (!window.confirm("Supprimer cette discussion temporaire : " + title + " ?")) return;
+
+  try {
+    const response = await apiFetch(
+      API_BASE + "/conversations/" + encodeURIComponent(conversationId),
+      { method: "DELETE" },
+    );
+    if (!response.ok && response.status !== 404) {
+      throw new Error(await apiErrorMessage(response));
+    }
+
+    if (state.conversationId === conversationId) resetConversationView();
+    await loadConversations();
+    setConnectionStatus("Discussion supprimée", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error
+      ? error.message
+      : "Impossible de supprimer cette discussion.");
+  }
 }
 
 function createMessage(role, content, pending) {
@@ -173,6 +344,7 @@ async function loadModels() {
       setConnectionStatus("API locale authentifiée", "ready");
       clearNotice();
     }
+    await loadConversations();
   } catch (error) {
     if (!state.apiToken) {
       setConnectionStatus("Authentification requise", "");
@@ -199,18 +371,6 @@ async function createConversation() {
   const conversation = await response.json();
   state.conversationId = conversation.id;
   updateControls();
-}
-
-async function deleteCurrentConversation() {
-  if (!state.conversationId) return;
-  const response = await apiFetch(
-    API_BASE + "/conversations/" + encodeURIComponent(state.conversationId),
-    { method: "DELETE" },
-  );
-  if (!response.ok && response.status !== 404) {
-    throw new Error(await apiErrorMessage(response));
-  }
-  state.conversationId = null;
 }
 
 function dispatchSseBlock(block, onEvent) {
@@ -328,6 +488,7 @@ async function sendMessage(content) {
     state.active = false;
     state.abortController = null;
     updateControls();
+    if (state.apiToken) await loadConversations();
     elements.messageInput.focus();
   }
 }
@@ -347,14 +508,9 @@ elements.authForm.addEventListener("submit", async (event) => {
   if (state.apiToken) elements.messageInput.focus();
 });
 
-elements.authToggleButton.addEventListener("click", async () => {
+elements.authToggleButton.addEventListener("click", () => {
   if (state.active) return;
-  try {
-    await deleteCurrentConversation();
-  } catch {
-    state.conversationId = null;
-  }
-  requireAuthentication("Vous êtes déconnecté. Collez le jeton du terminal pour vous reconnecter.");
+  requireAuthentication("Vous êtes déconnecté. Collez le jeton local pour retrouver vos discussions temporaires.");
   resetConversationView();
 });
 
@@ -380,15 +536,12 @@ elements.stopButton.addEventListener("click", () => {
   if (state.abortController) state.abortController.abort();
 });
 
-elements.newChatButton.addEventListener("click", async () => {
+elements.newChatButton.addEventListener("click", () => {
   if (state.active) return;
-  try {
-    await deleteCurrentConversation();
-    resetConversationView();
-    setConnectionStatus("Nouvelle discussion prête", "ready");
-  } catch (error) {
-    showNotice(error instanceof Error ? error.message : "Impossible de fermer la discussion.");
-  }
+  resetConversationView();
+  renderConversationList();
+  setConnectionStatus("Nouvelle discussion prête", "ready");
+  elements.messageInput.focus();
 });
 
 document.querySelectorAll("[data-prompt]").forEach((button) => {
