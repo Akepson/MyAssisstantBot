@@ -79,6 +79,7 @@ def test_models_endpoint_returns_installed_model_metadata() -> None:
 
 def test_models_endpoint_returns_service_unavailable_without_leaking_details() -> None:
     application = create_app(
+        settings=Settings(_env_file=None, environment="test"),
         model_catalog_provider=FakeModelCatalog(
             error=LLMProviderError(
                 code="provider_unavailable",
@@ -100,6 +101,7 @@ def test_models_endpoint_returns_service_unavailable_without_leaking_details() -
 
 def test_models_endpoint_maps_provider_errors_to_bad_gateway() -> None:
     application = create_app(
+        settings=Settings(_env_file=None, environment="test"),
         model_catalog_provider=FakeModelCatalog(
             error=LLMProviderError(
                 code="provider_error",
