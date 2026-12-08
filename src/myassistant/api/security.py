@@ -185,9 +185,7 @@ class ApiTokenMiddleware:
             return
 
         credentials = [
-            value
-            for name, value in scope.get("headers", [])
-            if name.lower() == b"authorization"
+            value for name, value in scope.get("headers", []) if name.lower() == b"authorization"
         ]
         authorized = False
         if len(credentials) == 1:

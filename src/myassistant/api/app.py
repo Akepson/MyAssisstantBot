@@ -55,7 +55,9 @@ def create_app(
     access_token = (
         configured_token
         if configured_token is not None
-        else secrets.token_urlsafe(32) if generated_token else None
+        else secrets.token_urlsafe(32)
+        if generated_token
+        else None
     )
 
     @asynccontextmanager

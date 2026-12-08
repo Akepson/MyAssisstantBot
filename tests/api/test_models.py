@@ -53,7 +53,7 @@ def test_models_endpoint_returns_installed_model_metadata() -> None:
                 ),
                 AvailableModel(name="qwen2.5:latest"),
             ]
-        )
+        ),
     )
 
     status_code, payload = _request_models(application)
