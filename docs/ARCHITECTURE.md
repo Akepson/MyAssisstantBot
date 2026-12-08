@@ -181,13 +181,14 @@ Use a versioned prefix: `/api/v1`.
 | `POST /api/v1/conversations` | Create an ephemeral in-memory session (implemented) |
 | `GET /api/v1/conversations` | List current-process conversations by recent activity (implemented) |
 | `GET /api/v1/conversations/{id}` | Retrieve one temporary conversation and its completed messages (implemented) |
+| `PATCH /api/v1/conversations/{id}` | Rename a temporary conversation (implemented) |
 | `POST /api/v1/conversations/{id}/messages` | Submit a user message and stream its SSE events (implemented) |
 | `DELETE /api/v1/conversations/{id}` | Delete an ephemeral in-memory session (implemented) |
 | `GET /api/v1/settings` | Read non-secret settings |
 | `GET /api/v1/memory` | Inspect saved memories |
 | `DELETE /api/v1/memory/{id}` | Delete an individual memory |
 
-The implemented conversation API validates request and response schemas, verifies that the selected model is installed, and stores sessions only in process memory. The list endpoint returns temporary session metadata in most-recent-activity order; the detail endpoint returns completed user and assistant messages. Titles are generated from the first user message. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). The session service marks cancelled turns as cancelled and does not commit incomplete user messages. Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
+The implemented conversation API validates request and response schemas, verifies that the selected model is installed, and stores sessions only in process memory. The list endpoint returns temporary session metadata in most-recent-activity order; the detail endpoint returns completed user and assistant messages. Titles are generated from the first user message and can be manually changed through the PATCH endpoint, with whitespace normalization and an 80-character limit. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). The session service marks cancelled turns as cancelled and does not commit incomplete user messages. Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
 
 ## 7. Desktop, web, and CLI
 

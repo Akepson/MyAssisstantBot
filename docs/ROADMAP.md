@@ -64,7 +64,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 **Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
 
-**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. The browser client exercises the model catalogue, ephemeral conversation creation, authenticated conversation listing, transcript retrieval, generated titles, individual session deletion, SSE rendering, and fetch cancellation. The sidebar can reopen existing sessions; starting a new discussion preserves previous sessions. Host allow-listing, same-origin checks, request-body limits, bearer authentication, and bounded concurrent model generations are implemented with safe defaults. A transport-disconnect test confirms provider-stream closure and cancelled-turn cleanup. Keep the API on loopback.
+**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. The browser client exercises the model catalogue, ephemeral conversation creation, authenticated conversation listing, transcript retrieval, generated and manually editable titles, individual session deletion, SSE rendering, and fetch cancellation. The sidebar can reopen existing sessions; starting a new discussion preserves previous sessions. Host allow-listing, same-origin checks, request-body limits, bearer authentication, and bounded concurrent model generations are implemented with safe defaults. A transport-disconnect test confirms provider-stream closure and cancelled-turn cleanup. Keep the API on loopback.
 
 ## Phase 4 — Privacy and local data
 
@@ -94,11 +94,11 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add keyboard submission, accessible status feedback, and clear connection/generation errors.
 - [x] Document local browser usage and the separate remote-access model.
 - [ ] Rework the prototype into reusable UI components shared with the desktop client.
-- [x] Add an ephemeral conversation sidebar with generated titles, transcript navigation, and per-conversation deletion.
+- [x] Add an ephemeral conversation sidebar with generated and manually editable titles, transcript navigation, and per-conversation deletion.
 - [ ] Add settings views and richer conversation management.
 - [ ] Test browser-origin and authentication boundaries before supporting non-loopback access.
 
-**Current result:** a lightweight same-origin browser prototype is served directly by FastAPI and consumes the existing model and conversation contracts. It streams SSE deltas, can stop an in-flight request, and provides a temporary conversation sidebar with generated titles, transcript navigation, and individual deletion. The API owns process-local session state; the browser keeps only its access token and current view in page memory. A shared component system, settings, and stronger deployment modes remain future work.
+**Current result:** a lightweight same-origin browser prototype is served directly by FastAPI and consumes the existing model and conversation contracts. It streams SSE deltas, can stop an in-flight request, and provides a temporary conversation sidebar with generated and manually editable titles, transcript navigation, and individual deletion. The API owns process-local session state; the browser keeps only its access token and current view in page memory. A shared component system, settings, and stronger deployment modes remain future work.
 
 **Exit criteria:** the web client uses the same local assistant engine and does not introduce a second implementation of assistant behavior.
 

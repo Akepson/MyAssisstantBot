@@ -25,9 +25,9 @@ The repository currently includes:
 - a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
-- a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints, including conversation listing and transcript retrieval;
+- a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints, including conversation listing, transcript retrieval, and manual renaming;
 - normalized Server-Sent Events for streamed assistant replies;
-- a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, temporary conversation navigation, generated titles, and individual deletion;
+- a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, temporary conversation navigation, generated and manually editable titles, and individual deletion;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -111,7 +111,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/conversations \
   -d '{"model":"llama3:latest"}'
 ```
 
-The browser also uses `GET /api/v1/conversations` to list sessions and `GET /api/v1/conversations/{id}` to reload one transcript. Titles are generated from the first user message, and the list is ordered by most recent activity. Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
+The browser also uses `GET /api/v1/conversations` to list sessions and `GET /api/v1/conversations/{id}` to reload one transcript. Titles are generated from the first user message and can be changed through `PATCH /api/v1/conversations/{id}`; the list is ordered by most recent activity. Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
