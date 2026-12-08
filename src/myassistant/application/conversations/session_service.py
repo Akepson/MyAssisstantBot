@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
 
-from myassistant.application.async_iterators import close_async_iterator
+from myassistant.application import async_iterators
 from myassistant.application.conversations.events import (
     AssistantStreamEvent,
     StreamCompleted,
@@ -164,7 +164,7 @@ class ConversationSessionService:
             raise
         finally:
             # Explicitly close the engine stream so its provider can release resources.
-            await close_async_iterator(assistant_events)
+            await async_iterators.close_async_iterator(assistant_events)
             if conversation.active_turn is not None:
                 conversation.cancel_active_turn()
 
