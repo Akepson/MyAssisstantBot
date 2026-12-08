@@ -1,6 +1,6 @@
 """Ephemeral conversation session orchestration shared by API clients."""
 
-import asyncio
+import asyncio  # noqa: I001
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
