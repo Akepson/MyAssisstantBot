@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from uuid import UUID
 
+from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.events import (
     AssistantStreamEvent,
     StreamCompleted,
@@ -17,7 +18,6 @@ from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
 from myassistant.domain.conversations.conversation import Conversation
 from myassistant.domain.conversations.message import ChatMessage, MessageRole
-from myassistant.application.async_iterators import close_async_iterator
 
 
 DEFAULT_CONVERSATION_TITLE = "Nouvelle discussion"
