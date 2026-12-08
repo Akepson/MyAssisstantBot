@@ -211,7 +211,7 @@ function renderConversationDetail(conversation) {
   scrollToLatestMessage();
 }
 
-async async function openConversation(conversationId) {
+async function openConversation(conversationId) {
   if (state.active || conversationId === state.conversationId) return;
   state.active = true;
   updateControls();
