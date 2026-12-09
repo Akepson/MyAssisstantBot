@@ -355,7 +355,7 @@ def test_rename_conversation_updates_list_and_detail() -> None:
             conversation_id = created.json()["id"]
             renamed = await client.patch(
                 f"/api/v1/conversations/{conversation_id}",
-                json={"title": "  Revue\tdu projet MyAssisstantBot  "},
+                json={"title": "  Revue\tdu projet Akepson  "},
             )
             assert renamed.status_code == 200
             listing = await client.get("/api/v1/conversations")
@@ -364,8 +364,8 @@ def test_rename_conversation_updates_list_and_detail() -> None:
 
     listing, detail = asyncio.run(run())
 
-    assert listing["conversations"][0]["title"] == "Revue du projet MyAssisstantBot"
-    assert detail["title"] == "Revue du projet MyAssisstantBot"
+    assert listing["conversations"][0]["title"] == "Revue du projet Akepson"
+    assert detail["title"] == "Revue du projet Akepson"
 
 
 def test_rename_conversation_rejects_blank_title_and_unknown_id() -> None:
