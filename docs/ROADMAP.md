@@ -1,4 +1,4 @@
-# Roadmap — MyAssisstantBot
+# Roadmap — Akepson
 
 This roadmap follows the local-first design in [ARCHITECTURE.md](./ARCHITECTURE.md). The phases are ordered by dependency. Some documentation and interface work can overlap, but a phase only closes when its acceptance checks are met.
 
