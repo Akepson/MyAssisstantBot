@@ -57,11 +57,17 @@ def _create_app(
     *,
     model_catalog_provider: FakeModelCatalog,
     llm_provider: FakeLLMProvider,
+    settings: Settings | None = None,
 ):
+    active_settings = settings or Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+    )
     return create_app(
         model_catalog_provider=model_catalog_provider,
         llm_provider=llm_provider,
-        settings=Settings(_env_file=None, default_model="llama3.2", environment="test"),
+        settings=active_settings,
     )
 
 
@@ -387,3 +393,145 @@ def test_rename_conversation_rejects_blank_title_and_unknown_id() -> None:
 
     assert invalid_status == 422
     assert missing_status == 404
+
+
+def test_local_history_is_restored_after_api_restart(tmp_path) -> None:
+    database_path = tmp_path / "history" / "assistant.sqlite3"
+    settings = Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+        persistence_mode="local",
+        database_path=database_path,
+    )
+    first_application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+
+    async def create_saved_conversation() -> str:
+        transport = ASGITransport(app=first_application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            streamed = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Prépare le prochain jalon"},
+            )
+            assert streamed.status_code == 200
+            renamed = await client.patch(
+                f"/api/v1/conversations/{conversation_id}",
+                json={"title": "Roadmap locale"},
+            )
+            assert renamed.status_code == 200
+            return conversation_id
+
+    conversation_id = asyncio.run(create_saved_conversation())
+    assert database_path.is_file()
+
+    second_application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+
+    async def read_restored_conversation() -> tuple[dict[str, object], dict[str, object]]:
+        transport = ASGITransport(app=second_application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            listing = await client.get("/api/v1/conversations")
+            detail = await client.get(f"/api/v1/conversations/{conversation_id}")
+            return listing.json(), detail.json()
+
+    listing, detail = asyncio.run(read_restored_conversation())
+
+    assert listing["conversations"][0]["id"] == conversation_id
+    assert listing["conversations"][0]["title"] == "Roadmap locale"
+    assert detail["messages"] == [
+        {"role": "user", "content": "Prépare le prochain jalon"},
+        {"role": "assistant", "content": "Bonjour !"},
+    ]
+
+    async def delete_restored_conversation() -> int:
+        transport = ASGITransport(app=second_application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            deleted = await client.delete(f"/api/v1/conversations/{conversation_id}")
+            return deleted.status_code
+
+    assert asyncio.run(delete_restored_conversation()) == 204
+
+    third_application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+    assert third_application.state.conversation_service.list_conversations() == ()
+
+
+def test_failed_turn_is_not_written_to_local_history(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+        persistence_mode="local",
+        database_path=tmp_path / "history.sqlite3",
+    )
+    failure = LLMProviderError(
+        code="provider_error",
+        public_message="The model failed.",
+    )
+    first_application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(chunks=(), error=failure),
+        settings=settings,
+    )
+
+    async def send_failed_turn() -> str:
+        transport = ASGITransport(app=first_application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            response = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Cette demande ne doit pas être enregistrée."},
+            )
+            assert "event: message.failed" in response.text
+            return conversation_id
+
+    conversation_id = asyncio.run(send_failed_turn())
+    restored_application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+    session = restored_application.state.conversation_service.get_session(UUID(conversation_id))
+
+    assert session.title == "Nouvelle discussion"
+    assert session.conversation.messages == ()
+
+
+def test_ephemeral_mode_does_not_create_the_configured_database_path(tmp_path) -> None:
+    database_path = tmp_path / "must-not-exist" / "history.sqlite3"
+    settings = Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+        persistence_mode="ephemeral",
+        database_path=database_path,
+    )
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+
+    async def create_conversation() -> None:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            response = await client.post("/api/v1/conversations", json={})
+            assert response.status_code == 201
+
+    asyncio.run(create_conversation())
+
+    assert not database_path.exists()
+    assert not database_path.parent.exists()
