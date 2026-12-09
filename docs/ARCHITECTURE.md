@@ -180,15 +180,18 @@ Use a versioned prefix: `/api/v1`.
 | `GET /api/v1/models` | List locally installed models (implemented, read-only) |
 | `POST /api/v1/conversations` | Create a conversation in ephemeral or explicitly enabled local-history mode (implemented) |
 | `GET /api/v1/conversations` | List conversations available to the current API process (implemented) |
+| `GET /api/v1/conversations/export` | Download a versioned JSON export of all conversations (implemented) |
 | `GET /api/v1/conversations/{id}` | Retrieve a conversation and its completed messages (implemented) |
+| `GET /api/v1/conversations/{id}/export` | Download a versioned JSON export of one conversation (implemented) |
 | `PATCH /api/v1/conversations/{id}` | Rename a temporary conversation (implemented) |
 | `POST /api/v1/conversations/{id}/messages` | Submit a user message and stream its SSE events (implemented) |
 | `DELETE /api/v1/conversations/{id}` | Delete a session and, in local-history mode, its saved record (implemented) |
+| `DELETE /api/v1/conversations` | Delete all current sessions and saved records (implemented; rejected during active generation) |
 | `GET /api/v1/settings` | Read non-secret settings |
 | `GET /api/v1/memory` | Inspect saved memories |
 | `DELETE /api/v1/memory/{id}` | Delete an individual memory |
 
-The implemented conversation API validates request and response schemas and verifies that the selected model is installed. It keeps sessions in process memory by default. When `MYASSISTANT_PERSISTENCE_MODE=local` is explicitly selected, the API applies Alembic migrations, stores completed conversation snapshots in SQLite, and restores them when the API starts again. The storage port keeps SQLAlchemy out of the application and domain layers. Failed and cancelled turns are not saved; a persisted conversation can be deleted through the existing DELETE endpoint. Titles are generated from the first user message and can be manually changed through PATCH, with whitespace normalization and an 80-character limit. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
+The implemented conversation API validates request and response schemas and verifies that the selected model is installed. It keeps sessions in process memory by default. When `MYASSISTANT_PERSISTENCE_MODE=local` is explicitly selected, the API applies Alembic migrations, stores completed conversation snapshots in SQLite, and restores them when the API starts again. The storage port keeps SQLAlchemy out of the application and domain layers. Failed and cancelled turns are not saved. Individual and full-history JSON exports contain only committed user/assistant messages and use a versioned document format. Individual deletion and full-history deletion remove matching SQLite records; full-history deletion is rejected while a model turn is active. The browser sidebar exposes the export and clear-history actions with a confirmation before clearing all sessions. Titles are generated from the first user message and can be manually changed through PATCH, with whitespace normalization and an 80-character limit. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
 
 ## 7. Desktop, web, and CLI
 
