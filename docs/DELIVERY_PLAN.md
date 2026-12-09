@@ -1,4 +1,4 @@
-# Delivery plan — MyAssisstantBot
+# Delivery plan — Akepson
 
 This plan is designed around a sustainable contribution of **10–15 hours per week**, using **12 hours per week** as the planning baseline. The priority is a dependable product, not the earliest possible release date.
 
