@@ -88,7 +88,7 @@ def create_app(
                 database.close()
 
     application = FastAPI(
-        title="MyAssisstantBot API",
+        title="Akepson API",
         description="A local-first personal assistant API.",
         version=__version__,
         docs_url="/docs" if docs_enabled else None,
