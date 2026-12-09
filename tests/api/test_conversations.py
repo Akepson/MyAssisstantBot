@@ -537,7 +537,6 @@ def test_ephemeral_mode_does_not_create_the_configured_database_path(tmp_path) -
     assert not database_path.parent.exists()
 
 
-
 def test_conversation_exports_download_versioned_json(tmp_path) -> None:
     settings = Settings(
         _env_file=None,
@@ -569,12 +568,8 @@ def test_conversation_exports_download_versioned_json(tmp_path) -> None:
             assert renamed.status_code == 200
 
             all_export = await client.get("/api/v1/conversations/export")
-            one_export = await client.get(
-                f"/api/v1/conversations/{conversation_id}/export"
-            )
-            missing_export = await client.get(
-                f"/api/v1/conversations/{uuid4()}/export"
-            )
+            one_export = await client.get(f"/api/v1/conversations/{conversation_id}/export")
+            missing_export = await client.get(f"/api/v1/conversations/{uuid4()}/export")
             return conversation_id, all_export, (one_export, missing_export)
 
     conversation_id, all_export, individual_results = asyncio.run(create_and_export())
