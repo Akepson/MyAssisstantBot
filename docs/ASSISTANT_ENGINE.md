@@ -1,6 +1,6 @@
 # Assistant engine
 
-The assistant engine is the part of MyAssisstantBot that understands a conversation request and coordinates a model response. It is deliberately independent of the terminal, desktop, web, and HTTP frameworks.
+The assistant engine is the part of Akepson that understands a conversation request and coordinates a model response. It is deliberately independent of the terminal, desktop, web, and HTTP frameworks.
 
 This document describes the provider-neutral engine, the terminal client, and the first local API conversation flow. Durable conversation persistence and desktop/web clients are separate roadmap items.
 
