@@ -1,4 +1,4 @@
-# Architecture — MyAssisstantBot
+# Architecture — Akepson
 
 > **Status:** Target architecture for the early-development project.
 >
