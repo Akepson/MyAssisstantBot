@@ -111,7 +111,7 @@ curl -X POST http://127.0.0.1:8000/api/v1/conversations \
   -d '{"model":"llama3:latest"}'
 ```
 
-The browser also uses `GET /api/v1/conversations` to list sessions and `GET /api/v1/conversations/{id}` to reload one transcript. Titles are generated from the first user message and can be changed through `PATCH /api/v1/conversations/{id}`; the list is ordered by most recent activity. Use the returned `id` to stream a reply (replace `CONVERSATION_ID`):
+The browser also uses `GET /api/v1/conversations` to list sessions and `GET /api/v1/conversations/{id}` to reload one transcript. Titles are generated from the first user message and can be changed through `PATCH /api/v1/conversations/{id}`; the list is ordered by most recent activity. Export one conversation with `GET /api/v1/conversations/{id}/export` or the whole current history with `GET /api/v1/conversations/export`. Both return a versioned JSON download containing only completed user/assistant messages:
 
 ```bash
 curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messages \
@@ -120,7 +120,7 @@ curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messa
   -d '{"content":"Bonjour !"}'
 ```
 
-The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete an in-memory conversation with `DELETE /api/v1/conversations/{id}` and the same `Authorization` header. Sessions and messages are held only in the API process memory and disappear when it stops.
+The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete one conversation with `DELETE /api/v1/conversations/{id}`, or clear all current and saved conversations with `DELETE /api/v1/conversations`. The latter is rejected with HTTP 409 while a model turn is active. These endpoints require the same `Authorization` header. In local-history mode, deletions remove the corresponding SQLite records; in ephemeral mode they clear only the current process sessions.
 
 The API binds to loopback in this example. It rejects untrusted Host headers and cross-origin state-changing browser requests. Every `/api/v1` endpoint also requires a bearer token. By default, a temporary token is generated at server startup and printed in the terminal; paste it into the browser's local-connection panel. The token rotates when the server restarts. To keep a stable token, generate one with `openssl rand -hex 32` and set `MYASSISTANT_API_TOKEN` in your ignored `.env` file. The browser keeps the token only in page memory. Keep the loopback bind; this local token is not a reason to expose the API to your network or the Internet.
 
@@ -148,7 +148,7 @@ The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`. In this mo
 
 To explicitly enable local conversation history, set `MYASSISTANT_PERSISTENCE_MODE=local` in your ignored `.env` file. The API applies pending Alembic migrations during initialization, saves completed browser conversations to SQLite, and restores them after an API restart. You can choose another file with `MYASSISTANT_DATABASE_PATH`. Failed and cancelled turns are not saved; deleting a conversation in the sidebar also deletes its local record.
 
-Switching back to `ephemeral` stops the API from loading or writing local history, but does not erase an existing SQLite file. The current implementation does not yet include conversation export or a one-click full-history purge. The database is ordinary, unencrypted SQLite: protect the file with your operating system's disk-encryption feature and keep it out of Git. CLI conversations remain process-local.
+The browser sidebar can export one conversation or the full history as a versioned JSON file. Its **Tout effacer** action removes all conversation records from the current API session and, in local-history mode, from SQLite as well. This is an application-level deletion, not a guaranteed forensic overwrite of the SQLite file or of filesystem backups. Switching back to `ephemeral` stops the API from loading or writing local history, but does not erase an existing SQLite file. The database is ordinary, unencrypted SQLite: protect the file with your operating system's disk-encryption feature and keep it out of Git. CLI conversations remain process-local.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 
