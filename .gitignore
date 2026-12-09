@@ -34,3 +34,10 @@ Thumbs.db
 node_modules/
 frontend/dist/
 desktop/src-tauri/target/
+
+# Local conversation databases and SQLite sidecar files.
+*.sqlite
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-journal
