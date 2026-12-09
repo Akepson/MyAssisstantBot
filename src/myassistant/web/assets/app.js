@@ -20,6 +20,8 @@ const elements = {
   connectionLabel: document.getElementById("connection-label"),
   modelSelect: document.getElementById("model-select"),
   newChatButton: document.getElementById("new-chat-button"),
+  exportHistoryButton: document.getElementById("export-history-button"),
+  clearHistoryButton: document.getElementById("clear-history-button"),
   conversationList: document.getElementById("conversation-list"),
   conversationCount: document.getElementById("conversation-count"),
   messageList: document.getElementById("message-list"),
@@ -78,6 +80,9 @@ function updateControls() {
     || elements.messageInput.value.trim() === "";
   elements.modelSelect.disabled = state.active || Boolean(state.conversationId) || !hasModels;
   elements.newChatButton.disabled = state.active || !state.apiToken;
+  const hasConversations = state.conversations.length > 0;
+  elements.exportHistoryButton.disabled = state.active || !state.apiToken || !hasConversations;
+  elements.clearHistoryButton.disabled = state.active || !state.apiToken || !hasConversations;
   elements.authToggleButton.disabled = state.active;
   elements.stopButton.hidden = !state.active;
   elements.conversationList.querySelectorAll("button").forEach((button) => {
@@ -117,8 +122,9 @@ function renderConversationList() {
   if (state.conversations.length === 0) {
     const empty = document.createElement("p");
     empty.className = "conversation-empty";
-    empty.textContent = "Aucune discussion temporaire.";
+    empty.textContent = "Aucune discussion enregistrée.";
     elements.conversationList.append(empty);
+    updateControls();
     return;
   }
 
@@ -160,6 +166,17 @@ function renderConversationList() {
       void renameConversation(conversation.id, conversation.title);
     });
 
+    const exportButton = document.createElement("button");
+    exportButton.type = "button";
+    exportButton.className = "conversation-export";
+    exportButton.textContent = "↓";
+    exportButton.setAttribute("aria-label", "Exporter la discussion : " + conversation.title);
+    exportButton.title = "Exporter cette discussion";
+    exportButton.disabled = state.active;
+    exportButton.addEventListener("click", () => {
+      void exportConversation(conversation.id);
+    });
+
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "conversation-delete";
@@ -171,7 +188,7 @@ function renderConversationList() {
       void deleteConversation(conversation.id, conversation.title);
     });
 
-    row.append(openButton, renameButton, deleteButton);
+    row.append(openButton, exportButton, renameButton, deleteButton);
     elements.conversationList.append(row);
   }
   updateControls();
@@ -291,6 +308,95 @@ async function renameConversation(conversationId, currentTitle) {
     showNotice(error instanceof Error
       ? error.message
       : "Impossible de renommer cette discussion.");
+  } finally {
+    state.active = false;
+    updateControls();
+  }
+}
+
+async function downloadExport(url, fallbackFilename) {
+  const response = await apiFetch(url, {
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error(await apiErrorMessage(response));
+
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const filenameMatch = /filename="([^"]+)"/i.exec(disposition);
+  const filename = filenameMatch ? filenameMatch[1] : fallbackFilename;
+  const file = await response.blob();
+  const objectUrl = window.URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 1000);
+}
+
+async function exportConversation(conversationId) {
+  if (state.active) return;
+
+  state.active = true;
+  updateControls();
+  clearNotice();
+  try {
+    await downloadExport(
+      API_BASE + "/conversations/" + encodeURIComponent(conversationId) + "/export",
+      "myassistant-conversation.json",
+    );
+    setConnectionStatus("Export de la discussion prêt", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible d’exporter cette discussion.");
+  } finally {
+    state.active = false;
+    updateControls();
+  }
+}
+
+async function exportAllConversations() {
+  if (state.active || state.conversations.length === 0) return;
+
+  state.active = true;
+  updateControls();
+  clearNotice();
+  try {
+    await downloadExport(
+      API_BASE + "/conversations/export",
+      "myassistant-conversations.json",
+    );
+    setConnectionStatus("Export de l’historique prêt", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible d’exporter l’historique.");
+  } finally {
+    state.active = false;
+    updateControls();
+  }
+}
+
+async function deleteAllConversations() {
+  if (state.active || state.conversations.length === 0) return;
+
+  const count = state.conversations.length;
+  const confirmed = window.confirm(
+    "Effacer définitivement les " + count +
+    " discussions et tous leurs messages enregistrés ? Cette action est irréversible.",
+  );
+  if (!confirmed) return;
+
+  state.active = true;
+  updateControls();
+  clearNotice();
+  try {
+    const response = await apiFetch(API_BASE + "/conversations", { method: "DELETE" });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+
+    resetConversationView();
+    await loadConversations();
+    setConnectionStatus("Historique entièrement effacé", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible d’effacer l’historique.");
   } finally {
     state.active = false;
     updateControls();
@@ -593,6 +699,14 @@ elements.messageInput.addEventListener("keydown", (event) => {
 
 elements.stopButton.addEventListener("click", () => {
   if (state.abortController) state.abortController.abort();
+});
+
+elements.exportHistoryButton.addEventListener("click", () => {
+  void exportAllConversations();
+});
+
+elements.clearHistoryButton.addEventListener("click", () => {
+  void deleteAllConversations();
 });
 
 elements.newChatButton.addEventListener("click", () => {
