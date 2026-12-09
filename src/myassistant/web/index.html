@@ -59,10 +59,18 @@
         </form>
 
         <div class="conversation-layout">
-          <aside class="conversation-sidebar" aria-label="Historique temporaire des discussions">
+          <aside class="conversation-sidebar" aria-label="Historique des discussions">
             <div class="sidebar-heading">
               <h2>Discussions</h2>
               <span id="conversation-count">0</span>
+            </div>
+            <div class="sidebar-actions">
+              <button class="button button-quiet" id="export-history-button" type="button" disabled>
+                Exporter
+              </button>
+              <button class="button button-quiet" id="clear-history-button" type="button" disabled>
+                Tout effacer
+              </button>
             </div>
             <div class="conversation-list" id="conversation-list" role="list">
               <p class="conversation-empty">Connectez-vous pour charger vos discussions.</p>
@@ -128,7 +136,7 @@
           </form>
           <p class="privacy-note">
             <span aria-hidden="true">◈</span>
-            Discussions temporaires : elles restent en mémoire sur le serveur et disparaissent à son redémarrage.
+            La conservation des discussions suit le mode de confidentialité choisi dans la configuration locale.
           </p>
           </section>
         </div>
