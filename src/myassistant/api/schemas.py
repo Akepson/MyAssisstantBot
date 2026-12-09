@@ -115,7 +115,6 @@ class MessageRequest(BaseModel):
         return value
 
 
-
 class ConversationExportItem(BaseModel):
     """One conversation included in a portable JSON export."""
 
