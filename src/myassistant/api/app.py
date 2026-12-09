@@ -25,6 +25,8 @@ from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
 from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
+from myassistant.infrastructure.persistence.sqlite.database import SQLiteDatabase
+from myassistant.infrastructure.persistence.sqlite.repository import SQLiteConversationRepository
 from myassistant.logging.setup import configure_logging
 
 logger = logging.getLogger(__name__)
@@ -60,6 +62,17 @@ def create_app(
         else None
     )
 
+    database: SQLiteDatabase | None = None
+    repository: SQLiteConversationRepository | None = None
+    if active_settings.persistence_mode == "local":
+        database = SQLiteDatabase(active_settings.database_path)
+        try:
+            database.upgrade_schema()
+        except Exception:
+            database.close()
+            raise
+        repository = SQLiteConversationRepository(database)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         if generated_token:
@@ -68,7 +81,11 @@ def create_app(
                 "your API client; it changes when the server restarts: %s",
                 access_token,
             )
-        yield
+        try:
+            yield
+        finally:
+            if database is not None:
+                database.close()
 
     application = FastAPI(
         title="MyAssisstantBot API",
@@ -80,6 +97,7 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.api_token = access_token
+    application.state.conversation_database = database
     application.add_middleware(
         RequestBodySizeLimitMiddleware,
         max_body_bytes=active_settings.max_request_body_bytes,
@@ -103,6 +121,7 @@ def create_app(
         max_context_messages=active_settings.max_context_messages,
         request_timeout_seconds=active_settings.request_timeout_seconds,
         max_concurrent_generations=active_settings.max_concurrent_generations,
+        repository=repository,
     )
     application.include_router(health_router)
     application.include_router(models_router)
