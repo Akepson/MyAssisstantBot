@@ -433,7 +433,7 @@ function createMessage(role, content, pending) {
 
   const meta = document.createElement("div");
   meta.className = "message-meta";
-  meta.textContent = role === "user" ? "Vous" : "MyAssisstantBot";
+  meta.textContent = role === "user" ? "Vous" : "Akepson";
 
   const body = document.createElement("p");
   body.className = "message-content";
