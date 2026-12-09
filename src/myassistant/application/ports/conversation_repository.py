@@ -31,3 +31,6 @@ class ConversationRepository(Protocol):
 
     def delete(self, conversation_id: UUID) -> None:
         """Permanently delete one saved conversation and its messages."""
+
+    def delete_all(self) -> None:
+        """Permanently delete every saved conversation and message."""
