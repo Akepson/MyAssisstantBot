@@ -535,3 +535,156 @@ def test_ephemeral_mode_does_not_create_the_configured_database_path(tmp_path) -
 
     assert not database_path.exists()
     assert not database_path.parent.exists()
+
+
+
+def test_conversation_exports_download_versioned_json(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+        persistence_mode="local",
+        database_path=tmp_path / "history.sqlite3",
+    )
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+
+    async def create_and_export() -> tuple[str, object, object]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            streamed = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Exporter cette discussion"},
+            )
+            assert streamed.status_code == 200
+            renamed = await client.patch(
+                f"/api/v1/conversations/{conversation_id}",
+                json={"title": "Export de test"},
+            )
+            assert renamed.status_code == 200
+
+            all_export = await client.get("/api/v1/conversations/export")
+            one_export = await client.get(
+                f"/api/v1/conversations/{conversation_id}/export"
+            )
+            missing_export = await client.get(
+                f"/api/v1/conversations/{uuid4()}/export"
+            )
+            return conversation_id, all_export, (one_export, missing_export)
+
+    conversation_id, all_export, individual_results = asyncio.run(create_and_export())
+    one_export, missing_export = individual_results
+
+    assert all_export.status_code == 200
+    assert all_export.headers["content-type"].startswith("application/json")
+    assert all_export.headers["cache-control"] == "no-store"
+    assert all_export.headers["content-disposition"] == (
+        'attachment; filename="myassistant-conversations.json"'
+    )
+    document = all_export.json()
+    assert document["format_version"] == 1
+    assert len(document["conversations"]) == 1
+    exported = document["conversations"][0]
+    assert exported["id"] == conversation_id
+    assert exported["title"] == "Export de test"
+    assert exported["messages"] == [
+        {"role": "user", "content": "Exporter cette discussion"},
+        {"role": "assistant", "content": "Bonjour !"},
+    ]
+
+    assert one_export.status_code == 200
+    assert one_export.headers["content-disposition"] == (
+        f'attachment; filename="myassistant-conversation-{conversation_id}.json"'
+    )
+    assert one_export.json()["conversations"] == [exported]
+    assert missing_export.status_code == 404
+
+
+def test_delete_all_purges_memory_and_saved_history(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+        persistence_mode="local",
+        database_path=tmp_path / "history.sqlite3",
+    )
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+
+    async def create_conversations_and_purge() -> tuple[int, list[dict[str, object]]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            first = await client.post("/api/v1/conversations", json={})
+            second = await client.post("/api/v1/conversations", json={})
+            first_id = first.json()["id"]
+            second_id = second.json()["id"]
+            streamed = await client.post(
+                f"/api/v1/conversations/{first_id}/messages",
+                json={"content": "À conserver avant la purge"},
+            )
+            assert streamed.status_code == 200
+
+            before = await client.get("/api/v1/conversations")
+            assert len(before.json()["conversations"]) == 2
+
+            deleted = await client.delete("/api/v1/conversations")
+            after = await client.get("/api/v1/conversations")
+            missing = await client.get(f"/api/v1/conversations/{first_id}")
+            assert second_id != first_id
+            return deleted.status_code, after.json()["conversations"] + [
+                {"missing_status": missing.status_code}
+            ]
+
+    delete_status, after_state = asyncio.run(create_conversations_and_purge())
+    assert delete_status == 204
+    assert after_state == [{"missing_status": 404}]
+
+    restored_application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+    assert restored_application.state.conversation_service.list_conversations() == ()
+
+
+def test_delete_all_rejects_an_active_turn_without_removing_sessions(tmp_path) -> None:
+    settings = Settings(
+        _env_file=None,
+        default_model="llama3.2",
+        environment="test",
+        persistence_mode="local",
+        database_path=tmp_path / "history.sqlite3",
+    )
+    application = _create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=FakeLLMProvider(),
+        settings=settings,
+    )
+    service = application.state.conversation_service
+
+    async def reject_purge() -> tuple[int, int]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = UUID(created.json()["id"])
+            service.stream_reply(
+                conversation_id=conversation_id,
+                content="This generation is still active",
+            )
+            response = await client.delete("/api/v1/conversations")
+            count = len(service.list_conversations())
+            service.get_session(conversation_id).conversation.cancel_active_turn()
+            return response.status_code, count
+
+    status_code, remaining = asyncio.run(reject_purge())
+
+    assert status_code == 409
+    assert remaining == 1
