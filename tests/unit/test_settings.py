@@ -1,5 +1,7 @@
 """Tests for configuration defaults and validation."""
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -28,9 +30,16 @@ def test_ollama_host_requires_http_scheme() -> None:
         Settings(_env_file=None, ollama_host="localhost:11434")
 
 
-def test_local_persistence_is_not_enabled_by_accident() -> None:
-    with pytest.raises(ValidationError, match="persistence_mode"):
-        Settings(_env_file=None, persistence_mode="local")
+def test_local_persistence_requires_an_explicit_mode() -> None:
+    settings = Settings(_env_file=None, persistence_mode="local")
+
+    assert settings.persistence_mode == "local"
+
+
+def test_database_path_expands_home_directory() -> None:
+    settings = Settings(_env_file=None, database_path="~/.myassistant/test.sqlite3")
+
+    assert settings.database_path == Path.home() / ".myassistant" / "test.sqlite3"
 
 
 def test_context_window_can_be_configured_with_safe_bounds() -> None:
