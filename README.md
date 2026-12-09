@@ -25,9 +25,9 @@ The repository currently includes:
 - a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
-- a FastAPI application with health, model-catalogue, and ephemeral conversation endpoints, including conversation listing, transcript retrieval, and manual renaming;
+- a FastAPI application with health, model-catalogue, and conversation endpoints, including listing, transcript retrieval, manual renaming, and opt-in SQLite history;
 - normalized Server-Sent Events for streamed assistant replies;
-- a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, temporary conversation navigation, generated and manually editable titles, and individual deletion;
+- a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, conversation navigation, generated and manually editable titles, and individual deletion;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -137,13 +137,18 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
 | `MYASSISTANT_API_TOKEN` | generated at startup | Optional persistent bearer token; keep it secret in `.env` |
-| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
+| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | `ephemeral` or explicit opt-in `local` history |
+| `MYASSISTANT_DATABASE_PATH` | `~/.myassistant/history.sqlite3` | SQLite file used only when persistence mode is `local` |
 
 See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 
 ## Privacy defaults
 
-The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`, which is currently the only supported mode. CLI conversations are held in memory for the active process, API sessions and their completed messages are held in API process memory, and the browser client retrieves the temporary list and transcript only after local authentication. No conversations are written to disk or browser storage. The list survives a browser refresh or logout while the API process keeps running, but all sessions disappear when the API stops. Durable local history and long-term memory will be introduced later as explicit opt-in features.
+The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`. In this mode, the API does not create the configured database directory or file, and conversations disappear when the API process stops. The browser keeps only its access token and current view in page memory.
+
+To explicitly enable local conversation history, set `MYASSISTANT_PERSISTENCE_MODE=local` in your ignored `.env` file. The API applies pending Alembic migrations during initialization, saves completed browser conversations to SQLite, and restores them after an API restart. You can choose another file with `MYASSISTANT_DATABASE_PATH`. Failed and cancelled turns are not saved; deleting a conversation in the sidebar also deletes its local record.
+
+Switching back to `ephemeral` stops the API from loading or writing local history, but does not erase an existing SQLite file. The current implementation does not yet include conversation export or a one-click full-history purge. The database is ordinary, unencrypted SQLite: protect the file with your operating system's disk-encryption feature and keep it out of Git. CLI conversations remain process-local.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 
