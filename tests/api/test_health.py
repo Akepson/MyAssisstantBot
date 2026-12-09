@@ -19,6 +19,6 @@ def test_health_endpoint_returns_minimal_status() -> None:
 
     assert payload == {
         "status": "ok",
-        "service": "myassistantbot",
+        "service": "akepson",
         "version": "0.1.0",
     }
