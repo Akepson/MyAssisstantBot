@@ -13,6 +13,10 @@ from myassistant.application.conversations.events import (
 from myassistant.application.conversations.prompt import DEFAULT_SYSTEM_PROMPT
 from myassistant.application.conversations.stream_reply import StreamAssistantReply
 from myassistant.application.models.list_available_models import ListAvailableModels
+from myassistant.application.ports.conversation_repository import (
+    ConversationRepository,
+    StoredConversation,
+)
 from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
 from myassistant.domain.conversations.conversation import Conversation
@@ -56,6 +60,7 @@ class ConversationSessionService:
         max_context_messages: int = 40,
         request_timeout_seconds: float = 180.0,
         max_concurrent_generations: int = 2,
+        repository: ConversationRepository | None = None,
     ) -> None:
         self._model_catalog = model_catalog
         self._assistant = StreamAssistantReply(
@@ -64,8 +69,26 @@ class ConversationSessionService:
             request_timeout_seconds=request_timeout_seconds,
         )
         self._default_model = default_model
+        self._repository = repository
         self._sessions: dict[UUID, ConversationSession] = {}
         self._generation_slots = asyncio.Semaphore(max_concurrent_generations)
+        if self._repository is not None:
+            for stored in self._repository.list():
+                conversation = Conversation.restore(
+                    conversation_id=stored.id,
+                    created_at=stored.created_at,
+                    updated_at=stored.updated_at,
+                    system_message=ChatMessage(
+                        role=MessageRole.SYSTEM,
+                        content=DEFAULT_SYSTEM_PROMPT,
+                    ),
+                    messages=stored.messages,
+                )
+                self._sessions[conversation.id] = ConversationSession(
+                    conversation=conversation,
+                    model=stored.model,
+                    title=stored.title,
+                )
 
     async def create_conversation(self, model: str | None = None) -> ConversationSession:
         """Create an in-memory conversation after verifying its model is installed."""
@@ -96,6 +119,11 @@ class ConversationSessionService:
         )
         session = ConversationSession(conversation=conversation, model=selected_model)
         self._sessions[conversation.id] = session
+        try:
+            self._save_session(session)
+        except Exception:
+            del self._sessions[conversation.id]
+            raise
         return session
 
     def list_conversations(self) -> tuple[ConversationSession, ...]:
@@ -116,7 +144,13 @@ class ConversationSessionService:
             raise ValueError("Conversation title cannot be empty.")
         if len(normalized_title) > 80:
             raise ValueError("Conversation title cannot exceed 80 characters.")
+        previous_title = session.title
         session.title = normalized_title
+        try:
+            self._save_session(session)
+        except Exception:
+            session.title = previous_title
+            raise
         return session
 
     def get_session(self, conversation_id: UUID) -> ConversationSession:
@@ -148,7 +182,26 @@ class ConversationSessionService:
         session = self.get_session(conversation_id)
         if session.conversation.active_turn is not None:
             raise ConversationBusyError("Cannot delete a conversation while a turn is active.")
+        if self._repository is not None:
+            self._repository.delete(conversation_id)
         del self._sessions[conversation_id]
+
+    def _save_session(self, session: ConversationSession) -> None:
+        """Persist only committed conversation messages when local history is enabled."""
+        if self._repository is None:
+            return
+
+        conversation = session.conversation
+        self._repository.save(
+            StoredConversation(
+                id=conversation.id,
+                title=session.title,
+                model=session.model,
+                created_at=conversation.created_at,
+                updated_at=conversation.updated_at,
+                messages=conversation.messages,
+            )
+        )
 
     async def _run_turn(
         self,
@@ -165,6 +218,7 @@ class ConversationSessionService:
                 async for event in assistant_events:
                     if isinstance(event, StreamCompleted):
                         conversation.complete_active_turn(event.content)
+                        self._save_session(session)
                     elif isinstance(event, StreamFailed):
                         conversation.fail_active_turn(event.code)
                     yield event
