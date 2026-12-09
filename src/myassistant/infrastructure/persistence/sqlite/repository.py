@@ -78,6 +78,12 @@ class SQLiteConversationRepository:
                 delete(ConversationRow).where(ConversationRow.id == str(conversation_id))
             )
 
+    def delete_all(self) -> None:
+        """Delete all saved conversations and messages atomically."""
+        with self._database.session_factory() as session, session.begin():
+            session.execute(delete(ConversationMessageRow))
+            session.execute(delete(ConversationRow))
+
 
 def _to_stored_conversation(row: ConversationRow) -> StoredConversation:
     """Convert SQLAlchemy rows to application-owned immutable values."""
