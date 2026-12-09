@@ -100,11 +100,12 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
 | `MYASSISTANT_API_TOKEN` | generated at startup | Optional persistent bearer token; keep it secret in `.env` |
-| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Current privacy mode; only ephemeral behavior is implemented |
+| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | `ephemeral` or explicit opt-in `local` history |
+| `MYASSISTANT_DATABASE_PATH` | `~/.myassistant/history.sqlite3` | SQLite file used only in local mode |
 
 The context setting is a message-count limit, not a token counter. The engine keeps the first system instruction and the most recent messages within this bound. A provider-aware token budget will be considered separately. The request timeout bounds the full streaming turn; timed-out requests return a readable error and are not added to the active chat history.
 
-The persistence setting makes the current privacy default explicit. `ephemeral` is the only supported value today; local history will be introduced later as an opt-in feature. No conversation storage is implemented in this foundation.
+The default `ephemeral` mode does not create a database or write conversation content to disk. To opt in to local history, set `MYASSISTANT_PERSISTENCE_MODE=local` in your ignored `.env` file. The API applies the packaged Alembic migrations during initialization and stores completed browser conversations in SQLite. The default database path is `~/.myassistant/history.sqlite3`; override it with `MYASSISTANT_DATABASE_PATH` when needed. Switching back to ephemeral mode stops loading and writing history but does not erase the existing file. SQLite is not encrypted by this application; use OS-level disk encryption and keep database files out of Git. Export and full-history purge controls are not implemented yet.
 
 `uv sync` creates or updates `uv.lock` when dependencies are resolved. Commit that file whenever dependencies change so every developer and CI run uses the same resolved versions.
 
