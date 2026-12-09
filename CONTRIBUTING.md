@@ -1,4 +1,4 @@
-# Contributing to MyAssisstantBot
+# Contributing to Akepson
 
 Thanks for taking the time to improve this project. Whether you are fixing a small bug or proposing a larger feature, the most helpful contributions are focused, explained, and easy to review.
 
