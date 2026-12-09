@@ -32,6 +32,32 @@ class Conversation:
         if self.system_message is not None and self.system_message.role is not MessageRole.SYSTEM:
             raise ValueError("The conversation system message must have the system role.")
 
+    @classmethod
+    def restore(
+        cls,
+        *,
+        conversation_id: UUID,
+        created_at: datetime,
+        updated_at: datetime,
+        system_message: ChatMessage | None,
+        messages: tuple[ChatMessage, ...],
+    ) -> Conversation:
+        """Rehydrate a conversation from its committed message history."""
+        for position, message in enumerate(messages):
+            expected_role = MessageRole.USER if position % 2 == 0 else MessageRole.ASSISTANT
+            if message.role is not expected_role:
+                raise ConversationStateError(
+                    "Saved conversation messages must contain completed user/assistant pairs."
+                )
+
+        return cls(
+            system_message=system_message,
+            id=conversation_id,
+            created_at=created_at,
+            updated_at=updated_at,
+            _messages=list(messages),
+        )
+
     @property
     def messages(self) -> tuple[ChatMessage, ...]:
         """Return committed conversation messages in their original order."""
