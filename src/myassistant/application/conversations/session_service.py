@@ -186,6 +186,14 @@ class ConversationSessionService:
             self._repository.delete(conversation_id)
         del self._sessions[conversation_id]
 
+    def delete_all_conversations(self) -> None:
+        """Clear every current session and saved record unless a turn is active."""
+        if any(session.conversation.active_turn is not None for session in self._sessions.values()):
+            raise ConversationBusyError("Cannot clear conversation history while a turn is active.")
+        if self._repository is not None:
+            self._repository.delete_all()
+        self._sessions.clear()
+
     def _save_session(self, session: ConversationSession) -> None:
         """Persist only committed conversation messages when local history is enabled."""
         if self._repository is None:
