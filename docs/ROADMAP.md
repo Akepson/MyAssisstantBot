@@ -68,12 +68,14 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 ## Phase 4 — Privacy and local data
 
-- [ ] Keep ephemeral sessions as the default behavior.
-- [ ] Add SQLite models and Alembic migrations for opt-in local history.
-- [ ] Add clear controls for enabling and disabling persistence.
-- [ ] Implement export, per-conversation deletion, and full data purge.
+- [x] Keep ephemeral sessions as the default behavior.
+- [x] Add SQLite models and Alembic migrations for opt-in local history.
+- [x] Enable local history only through an explicit `MYASSISTANT_PERSISTENCE_MODE=local` setting.
+- [x] Restore saved conversations after API restart and delete saved records with their conversation.
+- [ ] Add user-facing controls for enabling and disabling persistence.
+- [ ] Implement conversation export and full data purge.
 - [ ] Define long-term memory separately from raw chat history.
-- [ ] Add tests proving that disabled persistence does not write conversation content.
+- [x] Add tests proving that disabled persistence does not create a database or write conversation content.
 
 **Exit criteria:** users can understand what is stored, choose whether to store it, export it, and remove it.
 
