@@ -32,7 +32,7 @@ class SQLiteDatabase:
         """Apply every pending migration to this database."""
         configuration = Config()
         configuration.set_main_option("script_location", str(MIGRATIONS_DIRECTORY))
-        with self.engine.begin() as connection:
+        with self.engine.connect() as connection:
             configuration.attributes["connection"] = connection
             command.upgrade(configuration, "head")
 
