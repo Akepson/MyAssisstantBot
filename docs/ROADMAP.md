@@ -73,9 +73,12 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Enable local history only through an explicit `MYASSISTANT_PERSISTENCE_MODE=local` setting.
 - [x] Restore saved conversations after API restart and delete saved records with their conversation.
 - [ ] Add user-facing controls for enabling and disabling persistence.
-- [ ] Implement conversation export and full data purge.
+- [x] Implement individual and full-history conversation export.
+- [x] Implement full-history deletion, including all saved SQLite conversation records.
 - [ ] Define long-term memory separately from raw chat history.
 - [x] Add tests proving that disabled persistence does not create a database or write conversation content.
+
+**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. A user-facing control to switch persistence modes, one-click removal of the SQLite file itself, and long-term memory remain future work.
 
 **Exit criteria:** users can understand what is stored, choose whether to store it, export it, and remove it.
 
