@@ -25,14 +25,14 @@ from myassistant.logging.setup import configure_logging
 
 app = typer.Typer(
     name="myassistant",
-    help="Run and inspect your local MyAssisstantBot installation.",
+    help="Run and inspect your local Akepson installation.",
     no_args_is_help=True,
 )
 
 
 @app.callback()
 def cli() -> None:
-    """Manage the local MyAssisstantBot installation."""
+    """Manage the local Akepson installation."""
 
 
 def _model_key(name: str) -> str:
@@ -75,7 +75,7 @@ def status() -> None:
     """Show the active configuration without contacting external services."""
     settings = get_settings()
     configure_logging(settings.log_level)
-    typer.echo(f"MyAssisstantBot {__version__}")
+    typer.echo(f"Akepson {__version__}")
     typer.echo(f"Environment: {settings.environment}")
     typer.echo(f"Persistence: {settings.persistence_mode}")
     typer.echo(f"Default model: {settings.default_model}")
@@ -153,7 +153,7 @@ def chat(
         )
         raise typer.Exit(code=1)
 
-    typer.echo(f"MyAssisstantBot is ready ({selected_model}).")
+    typer.echo(f"Akepson is ready ({selected_model}).")
     typer.echo("Your conversation stays in memory for this session only.")
     typer.echo("Type /exit or /quit to leave.\n")
 
@@ -201,7 +201,7 @@ async def _run_chat(
         if not user_input:
             continue
         if user_input.casefold() in {"/exit", "/quit", "exit", "quit"}:
-            typer.echo("MyAssisstantBot: Talk to you soon.")
+            typer.echo("Akepson: Talk to you soon.")
             return
 
         conversation.start_turn(user_input)
@@ -212,14 +212,14 @@ async def _run_chat(
                 messages=conversation.messages_for_active_turn(),
             ):
                 if isinstance(event, StreamStarted):
-                    print("MyAssisstantBot: ", end="", flush=True)
+                    print("Akepson: ", end="", flush=True)
                 elif isinstance(event, StreamDelta):
                     print(event.content, end="", flush=True)
                 elif isinstance(event, StreamCompleted):
                     print("\n", flush=True)
                     conversation.complete_active_turn(event.content)
                 elif isinstance(event, StreamFailed):
-                    print(f"\nMyAssisstantBot: {event.message}\n", flush=True)
+                    print(f"\nAkepson: {event.message}\n", flush=True)
                     conversation.fail_active_turn(event.code)
         except asyncio.CancelledError:
             if conversation.active_turn is not None:
