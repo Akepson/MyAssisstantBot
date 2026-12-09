@@ -1,8 +1,8 @@
-# MyAssisstantBot
+# Akepson
 
 **A personal AI assistant that runs on your terms.**
 
-MyAssisstantBot is an early stage project to build a capable personal assistant around local models and tools you control. The goal is to make the same assistant available from a desktop app, a web interface, and the command line without building three separate brains.
+Akepson is an early stage project to build a capable personal assistant around local models and tools you control. The goal is to make the same assistant available from a desktop app, a web interface, and the command line without building three separate brains.
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
@@ -167,4 +167,4 @@ Keep `.env`, databases, model data, logs, and personal documents out of Git. The
 
 ## A note on the name
 
-The repository keeps its original name, `MyAssisstantBot`, for continuity. The Python import package is named `myassistant` so it is straightforward to use in code.
+Akepson is the product name used in the application and its documentation for now. The GitHub repository keeps its original name, `MyAssisstantBot`, for continuity, and the Python import package remains `myassistant` so existing commands and code keep working.
