@@ -113,3 +113,23 @@ class MessageRequest(BaseModel):
         if not value.strip():
             raise ValueError("Message content cannot be empty.")
         return value
+
+
+
+class ConversationExportItem(BaseModel):
+    """One conversation included in a portable JSON export."""
+
+    id: UUID
+    title: str
+    model: str
+    created_at: datetime
+    updated_at: datetime
+    messages: list[ConversationMessageResponse]
+
+
+class ConversationExportDocument(BaseModel):
+    """Versioned export format that excludes system prompts and incomplete turns."""
+
+    format_version: Literal[1] = 1
+    exported_at: datetime
+    conversations: list[ConversationExportItem]
