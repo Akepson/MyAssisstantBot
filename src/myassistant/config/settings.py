@@ -1,6 +1,7 @@
 """Validated application settings loaded from environment variables."""
 
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
@@ -27,7 +28,8 @@ class Settings(BaseSettings):
     max_request_body_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
     max_concurrent_generations: int = Field(default=2, ge=1, le=8)
     api_token: SecretStr | None = None
-    persistence_mode: Literal["ephemeral"] = "ephemeral"
+    persistence_mode: Literal["ephemeral", "local"] = "ephemeral"
+    database_path: Path = Path("~/.myassistant/history.sqlite3")
 
     @field_validator("ollama_host")
     @classmethod
@@ -37,6 +39,12 @@ class Settings(BaseSettings):
         if not normalized.startswith(("http://", "https://")):
             raise ValueError("ollama_host must start with http:// or https://")
         return normalized
+
+    @field_validator("database_path")
+    @classmethod
+    def expand_database_path(cls, value: Path) -> Path:
+        """Expand the home-directory shorthand without creating the database."""
+        return value.expanduser()
 
     @field_validator("api_token")
     @classmethod
