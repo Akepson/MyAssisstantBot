@@ -1,6 +1,6 @@
 # Security policy
 
-MyAssisstantBot is still in early development, and its security model is evolving alongside the product.
+Akepson is still in early development, and its security model is evolving alongside the product.
 
 ## Reporting a vulnerability
 
