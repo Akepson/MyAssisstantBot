@@ -1,6 +1,6 @@
 # Project standards
 
-These standards are here to make MyAssisstantBot feel coherent and welcoming as the codebase grows. They are guidelines for making the project easier to understand, use, and maintain not rules for the sake of rules.
+These standards are here to make Akepson feel coherent and welcoming as the codebase grows. They are guidelines for making the project easier to understand, use, and maintain not rules for the sake of rules.
 
 ## English is the project language
 
