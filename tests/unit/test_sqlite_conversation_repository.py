@@ -53,6 +53,21 @@ def test_sqlite_repository_migrates_saves_updates_and_deletes(tmp_path) -> None:
 
         assert repository.list() == (updated_snapshot,)
 
+        second_snapshot = StoredConversation(
+            id=uuid4(),
+            title="Une autre discussion",
+            model="llama3.2:latest",
+            created_at=created_at,
+            updated_at=updated_at,
+            messages=(),
+        )
+        repository.save(second_snapshot)
+        assert len(repository.list()) == 2
+
+        repository.delete_all()
+        assert repository.list() == ()
+
+        repository.save(updated_snapshot)
         repository.delete(conversation_id)
         assert repository.list() == ()
     finally:
