@@ -11,7 +11,7 @@ class HealthResponse(BaseModel):
     """Minimal health response that does not expose machine details."""
 
     status: Literal["ok"] = "ok"
-    service: str = "myassistantbot"
+    service: str = "akepson"
     version: str
 
 
