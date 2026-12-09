@@ -429,6 +429,19 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
   font-weight: 700;
 }
 
+.sidebar-actions {
+  display: flex;
+  gap: 7px;
+  margin: 0 0 12px;
+}
+
+.sidebar-actions .button {
+  min-height: 31px;
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 10px;
+}
+
 .sidebar-heading > span {
   display: grid;
   min-width: 22px;
@@ -566,6 +579,7 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
 
 
 .conversation-rename,
+.conversation-export,
 .conversation-delete {
   width: 26px;
   min-height: 30px;
@@ -578,7 +592,8 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
   font-size: 15px;
 }
 
-.conversation-rename:hover:not(:disabled) {
+.conversation-rename:hover:not(:disabled),
+.conversation-export:hover:not(:disabled) {
   border-color: rgba(167, 215, 187, 0.22);
   background: rgba(167, 215, 187, 0.07);
   color: var(--accent);
@@ -590,6 +605,7 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
 
 @media (max-width: 760px) {
   .conversation-rename,
+  .conversation-export,
   .conversation-delete {
     width: 25px;
     flex-basis: 25px;
