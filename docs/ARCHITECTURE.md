@@ -178,17 +178,17 @@ Use a versioned prefix: `/api/v1`.
 |---|---|
 | `GET /health` | Minimal process health check |
 | `GET /api/v1/models` | List locally installed models (implemented, read-only) |
-| `POST /api/v1/conversations` | Create an ephemeral in-memory session (implemented) |
-| `GET /api/v1/conversations` | List current-process conversations by recent activity (implemented) |
-| `GET /api/v1/conversations/{id}` | Retrieve one temporary conversation and its completed messages (implemented) |
+| `POST /api/v1/conversations` | Create a conversation in ephemeral or explicitly enabled local-history mode (implemented) |
+| `GET /api/v1/conversations` | List conversations available to the current API process (implemented) |
+| `GET /api/v1/conversations/{id}` | Retrieve a conversation and its completed messages (implemented) |
 | `PATCH /api/v1/conversations/{id}` | Rename a temporary conversation (implemented) |
 | `POST /api/v1/conversations/{id}/messages` | Submit a user message and stream its SSE events (implemented) |
-| `DELETE /api/v1/conversations/{id}` | Delete an ephemeral in-memory session (implemented) |
+| `DELETE /api/v1/conversations/{id}` | Delete a session and, in local-history mode, its saved record (implemented) |
 | `GET /api/v1/settings` | Read non-secret settings |
 | `GET /api/v1/memory` | Inspect saved memories |
 | `DELETE /api/v1/memory/{id}` | Delete an individual memory |
 
-The implemented conversation API validates request and response schemas, verifies that the selected model is installed, and stores sessions only in process memory. The list endpoint returns temporary session metadata in most-recent-activity order; the detail endpoint returns completed user and assistant messages. Titles are generated from the first user message and can be manually changed through the PATCH endpoint, with whitespace normalization and an 80-character limit. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). The session service marks cancelled turns as cancelled and does not commit incomplete user messages. Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
+The implemented conversation API validates request and response schemas and verifies that the selected model is installed. It keeps sessions in process memory by default. When `MYASSISTANT_PERSISTENCE_MODE=local` is explicitly selected, the API applies Alembic migrations, stores completed conversation snapshots in SQLite, and restores them when the API starts again. The storage port keeps SQLAlchemy out of the application and domain layers. Failed and cancelled turns are not saved; a persisted conversation can be deleted through the existing DELETE endpoint. Titles are generated from the first user message and can be manually changed through PATCH, with whitespace normalization and an 80-character limit. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
 
 ## 7. Desktop, web, and CLI
 
@@ -218,7 +218,7 @@ The implemented conversation API validates request and response schemas, verifie
 Plan for three explicit modes:
 
 1. **Ephemeral (default):** messages and working context exist only for the active session and are not written to disk.
-2. **Local history (opt-in):** conversation records are stored in the user's local database after the user enables this mode.
+2. **Local history (opt-in):** conversation records are stored in the user's local SQLite database only when `MYASSISTANT_PERSISTENCE_MODE=local` is explicitly configured. A user-facing settings control, export, and full purge are still pending.
 3. **Long-term memory (opt-in):** selected facts or preferences are stored separately from raw chat history, with provenance and an individual deletion path.
 
 Additional requirements:
