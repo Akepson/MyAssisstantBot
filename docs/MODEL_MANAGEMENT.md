@@ -1,6 +1,6 @@
 # Model management
 
-MyAssisstantBot discovers models through a provider-neutral application contract. The first adapter uses the Ollama Python client's asynchronous model-list endpoint.
+Akepson discovers models through a provider-neutral application contract. The first adapter uses the Ollama Python client's asynchronous model-list endpoint.
 
 ## What is available
 
@@ -14,7 +14,7 @@ The current CLI provides three commands:
 
 The model list includes the installed model name and, when Ollama provides them, its size, parameter size, and quantization level. The configured default model is marked in the list.
 
-Ollama may report the implicit `:latest` tag explicitly. MyAssisstantBot treats `llama3.2` and `llama3.2:latest` as the same model for default-model checks, while keeping other tags distinct.
+Ollama may report the implicit `:latest` tag explicitly. Akepson treats `llama3.2` and `llama3.2:latest` as the same model for default-model checks, while keeping other tags distinct.
 
 ## Selecting a model
 
@@ -34,7 +34,7 @@ The chat command checks the local model catalogue before opening the conversatio
 
 ## Installing models
 
-Model downloads are deliberately user-initiated. MyAssisstantBot does not silently download large model files, because model pulls can consume substantial network bandwidth and disk space.
+Model downloads are deliberately user-initiated. Akepson does not silently download large model files, because model pulls can consume substantial network bandwidth and disk space.
 
 Use the Ollama CLI to install a model:
 
@@ -49,7 +49,7 @@ uv run myassistant models
 uv run myassistant doctor
 ```
 
-The current model-management slice is read-only: it lists and checks installed models. Pull, delete, copy, and update operations are not yet exposed by MyAssisstantBot.
+The current model-management slice is read-only: it lists and checks installed models. Pull, delete, copy, and update operations are not yet exposed by Akepson.
 
 ## Troubleshooting
 
