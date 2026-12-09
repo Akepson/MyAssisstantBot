@@ -24,6 +24,8 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
     assert page.status_code == 200
     assert "text/html" in page.headers["content-type"]
     assert 'lang="fr"' in page.text
+    assert "<title>Akepson — Assistant local</title>" in page.text
+    assert "<strong>Akepson</strong>" in page.text
     assert "/assets/app.css" in page.text
     assert "/assets/app.js" in page.text
 
@@ -37,6 +39,7 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
     assert "Authorization" in script.text
     assert 'const API_BASE = "/api/v1";' in script.text
     assert "message.delta" in script.text
+    assert '"Akepson"' in script.text
     assert 'API_BASE + "/conversations"' in script.text
     assert 'API_BASE + "/conversations/"' in script.text
     assert "openConversation" in script.text
