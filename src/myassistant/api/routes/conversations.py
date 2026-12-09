@@ -2,16 +2,20 @@
 
 import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import JSONResponse
 
 from myassistant.api.dependencies import get_conversation_service
 from myassistant.api.errors import provider_error_response
 from myassistant.api.responses import ClosingStreamingResponse
 from myassistant.api.schemas import (
     ConversationDetailResponse,
+    ConversationExportDocument,
+    ConversationExportItem,
     ConversationListResponse,
     ConversationMessageResponse,
     ConversationResponse,
@@ -74,6 +78,21 @@ async def create_conversation(
     )
 
 
+@router.get("/export")
+def export_conversations(
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> JSONResponse:
+    """Download all current conversations as a versioned JSON document."""
+    document = _conversation_export_document(service.list_conversations())
+    return JSONResponse(
+        content=document.model_dump(mode="json"),
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": 'attachment; filename="myassistant-conversations.json"',
+        },
+    )
+
+
 @router.get("/{conversation_id}", response_model=ConversationDetailResponse)
 def get_conversation(
     conversation_id: UUID,
@@ -93,6 +112,32 @@ def get_conversation(
         messages=[
             _conversation_message_response(message) for message in session.conversation.messages
         ],
+    )
+
+
+@router.get("/{conversation_id}/export")
+def export_conversation(
+    conversation_id: UUID,
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> JSONResponse:
+    """Download one completed conversation as a versioned JSON document."""
+    try:
+        session = service.get_session(conversation_id)
+    except ConversationNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "conversation_not_found", "message": str(exc)},
+        ) from exc
+
+    document = _conversation_export_document((session,))
+    return JSONResponse(
+        content=document.model_dump(mode="json"),
+        headers={
+            "Cache-Control": "no-store",
+            "Content-Disposition": (
+                f'attachment; filename="myassistant-conversation-{conversation_id}.json"'
+            ),
+        },
     )
 
 
@@ -151,6 +196,21 @@ def send_message(
     )
 
 
+@router.delete("", status_code=status.HTTP_204_NO_CONTENT)
+def delete_all_conversations(
+    service: Annotated[ConversationSessionService, Depends(get_conversation_service)],
+) -> Response:
+    """Permanently remove every conversation currently held by this API process."""
+    try:
+        service.delete_all_conversations()
+    except ConversationBusyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "conversation_busy", "message": str(exc)},
+        ) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_conversation(
     conversation_id: UUID,
@@ -170,6 +230,29 @@ def delete_conversation(
             detail={"code": "conversation_busy", "message": str(exc)},
         ) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _conversation_export_document(
+    sessions: tuple[ConversationSession, ...],
+) -> ConversationExportDocument:
+    """Build an export containing committed user/assistant messages only."""
+    return ConversationExportDocument(
+        exported_at=datetime.now(UTC),
+        conversations=[
+            ConversationExportItem(
+                id=session.conversation.id,
+                title=session.title,
+                model=session.model,
+                created_at=session.conversation.created_at,
+                updated_at=session.conversation.updated_at,
+                messages=[
+                    _conversation_message_response(message)
+                    for message in session.conversation.messages
+                ],
+            )
+            for session in sessions
+        ],
+    )
 
 
 def _conversation_message_response(message: ChatMessage) -> ConversationMessageResponse:
