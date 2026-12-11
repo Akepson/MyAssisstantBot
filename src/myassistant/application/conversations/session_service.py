@@ -199,8 +199,7 @@ class ConversationSessionService:
         """Clear every current session and saved record unless a turn is active."""
         with self._state_lock:
             if any(
-                session.conversation.active_turn is not None
-                for session in self._sessions.values()
+                session.conversation.active_turn is not None for session in self._sessions.values()
             ):
                 raise ConversationBusyError(
                     "Cannot clear conversation history while a turn is active."
@@ -213,16 +212,14 @@ class ConversationSessionService:
         """Return whether any conversation is currently generating a model response."""
         with self._state_lock:
             return any(
-                session.conversation.active_turn is not None
-                for session in self._sessions.values()
+                session.conversation.active_turn is not None for session in self._sessions.values()
             )
 
     def configure_repository(self, repository: ConversationRepository | None) -> None:
         """Attach or detach local history while preserving sessions and guarding active turns."""
         with self._state_lock:
             if any(
-                session.conversation.active_turn is not None
-                for session in self._sessions.values()
+                session.conversation.active_turn is not None for session in self._sessions.values()
             ):
                 raise ConversationBusyError(
                     "Cannot change persistence while a model turn is active."

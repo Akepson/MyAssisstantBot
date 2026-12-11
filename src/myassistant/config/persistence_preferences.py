@@ -22,7 +22,9 @@ class PersistencePreferencesStore:
     def load(self) -> PersistenceMode | None:
         """Return the saved mode, or None when no UI preference exists yet."""
         if self.path.is_symlink():
-            raise PersistencePreferencesError("The persistence settings file must not be a symlink.")
+            raise PersistencePreferencesError(
+                "The persistence settings file must not be a symlink."
+            )
         if not self.path.exists():
             return None
         try:

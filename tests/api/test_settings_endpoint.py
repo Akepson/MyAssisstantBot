@@ -50,6 +50,7 @@ async def _settings(client: AsyncClient) -> dict[str, object]:
 def test_settings_default_to_ephemeral_and_report_source(tmp_path: Path) -> None:
     application = _create_app(tmp_path)
     try:
+
         async def run() -> dict[str, object]:
             transport = ASGITransport(app=application)
             async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
@@ -104,6 +105,7 @@ def test_persistence_can_be_changed_live_and_survives_restart(tmp_path: Path) ->
 
     restarted = _create_app(tmp_path, database_path=database_path)
     try:
+
         async def verify_and_reenable() -> tuple[dict[str, object], int]:
             transport = ASGITransport(app=restarted)
             async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
@@ -155,6 +157,7 @@ def test_database_initialization_failure_keeps_previous_mode(tmp_path: Path) -> 
     blocker.write_text("blocker", encoding="utf-8")
     application = _create_app(tmp_path, database_path=blocker / "history.sqlite3")
     try:
+
         async def attempt_switch() -> tuple[int, dict[str, object]]:
             transport = ASGITransport(app=application)
             async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:

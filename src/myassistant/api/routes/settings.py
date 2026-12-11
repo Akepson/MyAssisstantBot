@@ -42,8 +42,7 @@ def update_persistence_mode(
             detail={
                 "code": "persistence_update_failed",
                 "message": (
-                    "The privacy setting could not be changed. "
-                    "The previous mode remains active."
+                    "The privacy setting could not be changed. The previous mode remains active."
                 ),
             },
         ) from exc
