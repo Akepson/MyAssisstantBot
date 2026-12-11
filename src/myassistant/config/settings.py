@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     max_request_body_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
     max_concurrent_generations: int = Field(default=2, ge=1, le=8)
     api_token: SecretStr | None = None
-    persistence_mode: Literal["ephemeral", "local"] = "ephemeral"
+    persistence_mode: Literal["ephemeral", "local"] | None = None
+    persistence_settings_path: Path = Path("~/.myassistant/settings.json")
     database_path: Path = Path("~/.myassistant/history.sqlite3")
 
     @field_validator("ollama_host")
@@ -40,10 +41,10 @@ class Settings(BaseSettings):
             raise ValueError("ollama_host must start with http:// or https://")
         return normalized
 
-    @field_validator("database_path")
+    @field_validator("database_path", "persistence_settings_path")
     @classmethod
-    def expand_database_path(cls, value: Path) -> Path:
-        """Expand the home-directory shorthand without creating the database."""
+    def expand_user_paths(cls, value: Path) -> Path:
+        """Expand home-directory shorthands without creating local files."""
         return value.expanduser()
 
     @field_validator("api_token")

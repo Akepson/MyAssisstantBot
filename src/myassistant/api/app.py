@@ -24,8 +24,10 @@ from myassistant.api.security import (
 from myassistant.application.conversations.session_service import ConversationSessionService
 from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
+from myassistant.config.persistence_preferences import PersistencePreferencesStore
 from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
+from myassistant.infrastructure.persistence.manager import PersistenceModeManager
 from myassistant.infrastructure.persistence.sqlite.database import SQLiteDatabase
 from myassistant.infrastructure.persistence.sqlite.repository import SQLiteConversationRepository
 from myassistant.logging.setup import configure_logging
@@ -63,9 +65,21 @@ def create_app(
         else None
     )
 
+    preferences = PersistencePreferencesStore(active_settings.persistence_settings_path)
+    saved_mode = preferences.load()
+    if saved_mode is not None:
+        persistence_mode = saved_mode
+        configuration_source = "saved"
+    elif active_settings.persistence_mode is not None:
+        persistence_mode = active_settings.persistence_mode
+        configuration_source = "environment"
+    else:
+        persistence_mode = "ephemeral"
+        configuration_source = "default"
+
     database: SQLiteDatabase | None = None
     repository: SQLiteConversationRepository | None = None
-    if active_settings.persistence_mode == "local":
+    if persistence_mode == "local":
         database = SQLiteDatabase(active_settings.database_path)
         try:
             database.upgrade_schema()
@@ -73,6 +87,36 @@ def create_app(
             database.close()
             raise
         repository = SQLiteConversationRepository(database)
+
+    ollama_provider = OllamaProvider(host=active_settings.ollama_host)
+    catalog_provider = (
+        model_catalog_provider if model_catalog_provider is not None else ollama_provider
+    )
+    chat_provider = llm_provider if llm_provider is not None else ollama_provider
+    try:
+        conversation_service = ConversationSessionService(
+            model_catalog=catalog_provider,
+            llm_provider=chat_provider,
+            default_model=active_settings.default_model,
+            max_context_messages=active_settings.max_context_messages,
+            request_timeout_seconds=active_settings.request_timeout_seconds,
+            max_concurrent_generations=active_settings.max_concurrent_generations,
+            repository=repository,
+        )
+    except Exception:
+        if database is not None:
+            database.close()
+        raise
+
+    persistence_manager = PersistenceModeManager(
+        service=conversation_service,
+        preferences=preferences,
+        database_path=active_settings.database_path,
+        mode=persistence_mode,
+        source=configuration_source,
+        database=database,
+        repository=repository,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -85,8 +129,7 @@ def create_app(
         try:
             yield
         finally:
-            if database is not None:
-                database.close()
+            persistence_manager.close()
 
     application = FastAPI(
         title="Akepson API",
@@ -98,8 +141,11 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.api_token = access_token
-    application.state.persistence_mode = active_settings.persistence_mode
-    application.state.conversation_database = database
+    application.state.persistence_manager = persistence_manager
+    application.state.persistence_mode = persistence_mode
+    application.state.conversation_database = persistence_manager.database
+    application.state.model_catalog_provider = catalog_provider
+    application.state.conversation_service = conversation_service
     application.add_middleware(
         RequestBodySizeLimitMiddleware,
         max_body_bytes=active_settings.max_request_body_bytes,
@@ -109,21 +155,6 @@ def create_app(
     application.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=LOCAL_ALLOWED_HOSTS,
-    )
-    ollama_provider = OllamaProvider(host=active_settings.ollama_host)
-    catalog_provider = (
-        model_catalog_provider if model_catalog_provider is not None else ollama_provider
-    )
-    chat_provider = llm_provider if llm_provider is not None else ollama_provider
-    application.state.model_catalog_provider = catalog_provider
-    application.state.conversation_service = ConversationSessionService(
-        model_catalog=catalog_provider,
-        llm_provider=chat_provider,
-        default_model=active_settings.default_model,
-        max_context_messages=active_settings.max_context_messages,
-        request_timeout_seconds=active_settings.request_timeout_seconds,
-        max_concurrent_generations=active_settings.max_concurrent_generations,
-        repository=repository,
     )
     application.include_router(health_router)
     application.include_router(models_router)

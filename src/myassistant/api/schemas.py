@@ -34,7 +34,14 @@ class PersistenceSettingsResponse(BaseModel):
     """Active persistence mode without exposing local filesystem paths."""
 
     persistence_mode: Literal["ephemeral", "local"]
-    change_requires_restart: Literal[True] = True
+    configuration_source: Literal["saved", "environment", "default"]
+    change_requires_restart: Literal[False] = False
+
+
+class UpdatePersistenceModeRequest(BaseModel):
+    """Explicit user choice for local conversation storage."""
+
+    persistence_mode: Literal["ephemeral", "local"]
 
 
 class CreateConversationRequest(BaseModel):

@@ -3,6 +3,7 @@
 import asyncio  # noqa: I001
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from threading import RLock
 from uuid import UUID
 
 from myassistant.application.conversations.events import (
@@ -69,6 +70,7 @@ class ConversationSessionService:
             request_timeout_seconds=request_timeout_seconds,
         )
         self._default_model = default_model
+        self._state_lock = RLock()
         self._repository = repository
         self._sessions: dict[UUID, ConversationSession] = {}
         self._generation_slots = asyncio.Semaphore(max_concurrent_generations)
@@ -111,50 +113,57 @@ class ConversationSessionService:
                 f"Run 'ollama pull {requested_model}' and try again."
             )
 
-        conversation = Conversation(
-            system_message=ChatMessage(
-                role=MessageRole.SYSTEM,
-                content=DEFAULT_SYSTEM_PROMPT,
+        with self._state_lock:
+            conversation = Conversation(
+                system_message=ChatMessage(
+                    role=MessageRole.SYSTEM,
+                    content=DEFAULT_SYSTEM_PROMPT,
+                )
             )
-        )
-        session = ConversationSession(conversation=conversation, model=selected_model)
-        self._sessions[conversation.id] = session
-        try:
-            self._save_session(session)
-        except Exception:
-            del self._sessions[conversation.id]
-            raise
-        return session
+            session = ConversationSession(conversation=conversation, model=selected_model)
+            self._sessions[conversation.id] = session
+            try:
+                self._save_session(session)
+            except Exception:
+                del self._sessions[conversation.id]
+                raise
+            return session
 
     def list_conversations(self) -> tuple[ConversationSession, ...]:
         """Return in-memory conversations, newest activity first."""
-        return tuple(
-            sorted(
-                self._sessions.values(),
-                key=lambda session: session.conversation.updated_at,
-                reverse=True,
+        with self._state_lock:
+            return tuple(
+                sorted(
+                    self._sessions.values(),
+                    key=lambda session: session.conversation.updated_at,
+                    reverse=True,
+                )
             )
-        )
 
     def rename_conversation(self, conversation_id: UUID, title: str) -> ConversationSession:
         """Replace a temporary conversation title with a normalized user-provided title."""
-        session = self.get_session(conversation_id)
-        normalized_title = " ".join(title.split())
-        if not normalized_title:
-            raise ValueError("Conversation title cannot be empty.")
-        if len(normalized_title) > 80:
-            raise ValueError("Conversation title cannot exceed 80 characters.")
-        previous_title = session.title
-        session.title = normalized_title
-        try:
-            self._save_session(session)
-        except Exception:
-            session.title = previous_title
-            raise
-        return session
+        with self._state_lock:
+            session = self._get_session_unlocked(conversation_id)
+            normalized_title = " ".join(title.split())
+            if not normalized_title:
+                raise ValueError("Conversation title cannot be empty.")
+            if len(normalized_title) > 80:
+                raise ValueError("Conversation title cannot exceed 80 characters.")
+            previous_title = session.title
+            session.title = normalized_title
+            try:
+                self._save_session(session)
+            except Exception:
+                session.title = previous_title
+                raise
+            return session
 
     def get_session(self, conversation_id: UUID) -> ConversationSession:
         """Return a session or raise a safe not-found error."""
+        with self._state_lock:
+            return self._get_session_unlocked(conversation_id)
+
+    def _get_session_unlocked(self, conversation_id: UUID) -> ConversationSession:
         session = self._sessions.get(conversation_id)
         if session is None:
             raise ConversationNotFoundError("Conversation was not found.")
@@ -167,40 +176,96 @@ class ConversationSessionService:
         content: str,
     ) -> AsyncIterator[AssistantStreamEvent]:
         """Start a turn immediately and return its normalized event stream."""
-        session = self.get_session(conversation_id)
-        if session.conversation.active_turn is not None:
-            raise ConversationBusyError("This conversation already has an active turn.")
-
-        if session.title == DEFAULT_CONVERSATION_TITLE:
-            session.title = _conversation_title(content)
-
-        session.conversation.start_turn(content)
-        return self._run_turn(session)
+        with self._state_lock:
+            session = self._get_session_unlocked(conversation_id)
+            if session.conversation.active_turn is not None:
+                raise ConversationBusyError("This conversation already has an active turn.")
+            if session.title == DEFAULT_CONVERSATION_TITLE:
+                session.title = _conversation_title(content)
+            session.conversation.start_turn(content)
+            return self._run_turn(session)
 
     def delete_conversation(self, conversation_id: UUID) -> None:
         """Delete an in-memory session unless a model turn is still active."""
-        session = self.get_session(conversation_id)
-        if session.conversation.active_turn is not None:
-            raise ConversationBusyError("Cannot delete a conversation while a turn is active.")
-        if self._repository is not None:
-            self._repository.delete(conversation_id)
-        del self._sessions[conversation_id]
+        with self._state_lock:
+            session = self._get_session_unlocked(conversation_id)
+            if session.conversation.active_turn is not None:
+                raise ConversationBusyError("Cannot delete a conversation while a turn is active.")
+            if self._repository is not None:
+                self._repository.delete(conversation_id)
+            del self._sessions[conversation_id]
 
     def delete_all_conversations(self) -> None:
         """Clear every current session and saved record unless a turn is active."""
-        if any(session.conversation.active_turn is not None for session in self._sessions.values()):
-            raise ConversationBusyError("Cannot clear conversation history while a turn is active.")
-        if self._repository is not None:
-            self._repository.delete_all()
-        self._sessions.clear()
+        with self._state_lock:
+            if any(
+                session.conversation.active_turn is not None
+                for session in self._sessions.values()
+            ):
+                raise ConversationBusyError(
+                    "Cannot clear conversation history while a turn is active."
+                )
+            if self._repository is not None:
+                self._repository.delete_all()
+            self._sessions.clear()
 
-    def _save_session(self, session: ConversationSession) -> None:
-        """Persist only committed conversation messages when local history is enabled."""
-        if self._repository is None:
-            return
+    def has_active_generation(self) -> bool:
+        """Return whether any conversation is currently generating a model response."""
+        with self._state_lock:
+            return any(
+                session.conversation.active_turn is not None
+                for session in self._sessions.values()
+            )
 
+    def configure_repository(self, repository: ConversationRepository | None) -> None:
+        """Attach or detach local history while preserving sessions and guarding active turns."""
+        with self._state_lock:
+            if any(
+                session.conversation.active_turn is not None
+                for session in self._sessions.values()
+            ):
+                raise ConversationBusyError(
+                    "Cannot change persistence while a model turn is active."
+                )
+            if repository is self._repository:
+                return
+
+            existing_ids = set(self._sessions)
+            try:
+                if repository is not None:
+                    for stored in repository.list():
+                        if stored.id not in self._sessions:
+                            conversation = Conversation.restore(
+                                conversation_id=stored.id,
+                                created_at=stored.created_at,
+                                updated_at=stored.updated_at,
+                                system_message=ChatMessage(
+                                    role=MessageRole.SYSTEM,
+                                    content=DEFAULT_SYSTEM_PROMPT,
+                                ),
+                                messages=stored.messages,
+                            )
+                            self._sessions[conversation.id] = ConversationSession(
+                                conversation=conversation,
+                                model=stored.model,
+                                title=stored.title,
+                            )
+                    for session in self._sessions.values():
+                        self._save_session_to(session, repository)
+            except Exception:
+                for conversation_id in set(self._sessions) - existing_ids:
+                    self._sessions.pop(conversation_id, None)
+                raise
+            self._repository = repository
+
+    @staticmethod
+    def _save_session_to(
+        session: ConversationSession,
+        repository: ConversationRepository,
+    ) -> None:
+        """Write one committed session snapshot to a candidate repository."""
         conversation = session.conversation
-        self._repository.save(
+        repository.save(
             StoredConversation(
                 id=conversation.id,
                 title=session.title,
@@ -210,6 +275,11 @@ class ConversationSessionService:
                 messages=conversation.messages,
             )
         )
+
+    def _save_session(self, session: ConversationSession) -> None:
+        """Persist only committed conversation messages when local history is enabled."""
+        if self._repository is not None:
+            self._save_session_to(session, self._repository)
 
     async def _run_turn(
         self,
@@ -225,20 +295,24 @@ class ConversationSessionService:
             async with self._generation_slots:
                 async for event in assistant_events:
                     if isinstance(event, StreamCompleted):
-                        conversation.complete_active_turn(event.content)
-                        self._save_session(session)
+                        with self._state_lock:
+                            conversation.complete_active_turn(event.content)
+                            self._save_session(session)
                     elif isinstance(event, StreamFailed):
-                        conversation.fail_active_turn(event.code)
+                        with self._state_lock:
+                            conversation.fail_active_turn(event.code)
                     yield event
         except asyncio.CancelledError:
-            if conversation.active_turn is not None:
-                conversation.cancel_active_turn()
+            with self._state_lock:
+                if conversation.active_turn is not None:
+                    conversation.cancel_active_turn()
             raise
         finally:
             # Explicitly close the engine stream so its provider can release resources.
             await assistant_events.aclose()
-            if conversation.active_turn is not None:
-                conversation.cancel_active_turn()
+            with self._state_lock:
+                if conversation.active_turn is not None:
+                    conversation.cancel_active_turn()
 
 
 def _conversation_title(content: str) -> str:
