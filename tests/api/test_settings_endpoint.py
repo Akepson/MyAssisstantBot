@@ -178,6 +178,7 @@ def test_database_initialization_failure_keeps_previous_mode(tmp_path: Path) -> 
     finally:
         application.state.persistence_manager.close()
 
+
 def test_enabling_history_migrates_sessions_and_disabling_stops_future_writes(
     tmp_path: Path,
 ) -> None:
