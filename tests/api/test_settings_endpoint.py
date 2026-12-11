@@ -244,4 +244,3 @@ def test_enabling_history_migrates_sessions_and_disabling_stops_future_writes(
     assert len(persisted) == 1
     assert str(persisted[0].id) == conversation_id
     assert persisted[0].messages == saved_messages
-
