@@ -137,18 +137,17 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
 | `MYASSISTANT_API_TOKEN` | generated at startup | Optional persistent bearer token; keep it secret in `.env` |
-| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | `ephemeral` or explicit opt-in `local` history |
+| `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Initial mode until a user choice is saved in the browser; `local` or `ephemeral` |
+| `MYASSISTANT_PERSISTENCE_SETTINGS_PATH` | `~/.myassistant/settings.json` | Private JSON file containing the mode selected in Akepson |
 | `MYASSISTANT_DATABASE_PATH` | `~/.myassistant/history.sqlite3` | SQLite file used only when persistence mode is `local` |
 
 See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 
 ## Privacy defaults
 
-The application defaults to `MYASSISTANT_PERSISTENCE_MODE=ephemeral`. In this mode, the API does not create the configured database directory or file, and conversations disappear when the API process stops. The browser keeps only its access token and current view in page memory.
+The application defaults to ephemeral conversations: no conversation database is created and conversations disappear when the API process stops. In the browser's **Confidentialité** panel, choose **Activer l’historique local** to enable SQLite history immediately. Akepson saves the current conversations and future completed turns to the local database, and restores them after an API restart. The browser choice is stored atomically in `~/.myassistant/settings.json` (override its location with `MYASSISTANT_PERSISTENCE_SETTINGS_PATH`) and takes precedence over `MYASSISTANT_PERSISTENCE_MODE`, which is used only until a browser choice has been saved.
 
-To explicitly enable local conversation history, set `MYASSISTANT_PERSISTENCE_MODE=local` in your ignored `.env` file. The API applies pending Alembic migrations during initialization, saves completed browser conversations to SQLite, and restores them after an API restart. You can choose another file with `MYASSISTANT_DATABASE_PATH`. Failed and cancelled turns are not saved; deleting a conversation in the sidebar also deletes its local record.
-
-The browser sidebar can export one conversation or the full history as a versioned JSON file. Its **Tout effacer** action removes all conversation records from the current API session and, in local-history mode, from SQLite as well. This is an application-level deletion, not a guaranteed forensic overwrite of the SQLite file or of filesystem backups. Switching back to `ephemeral` stops the API from loading or writing local history, but does not erase an existing SQLite file. The database is ordinary, unencrypted SQLite: protect the file with your operating system's disk-encryption feature and keep it out of Git. CLI conversations remain process-local.
+Choose **Désactiver l’historique local** to stop further SQLite reads and writes without deleting existing records. The database file remains on disk; re-enable local history to browse, export, or delete those earlier records. While local history is active, **Tout effacer** removes the current conversations and their saved SQLite records. In ephemeral mode, **Tout effacer** removes only conversations held in the current process. Deletion is application-level, not a guaranteed forensic overwrite of filesystem backups. SQLite is not encrypted by Akepson: protect the file with your operating system's disk-encryption feature and keep it out of Git. CLI conversations remain process-local.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 

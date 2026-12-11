@@ -72,13 +72,13 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add SQLite models and Alembic migrations for opt-in local history.
 - [x] Enable local history only through an explicit `MYASSISTANT_PERSISTENCE_MODE=local` setting.
 - [x] Restore saved conversations after API restart and delete saved records with their conversation.
-- [ ] Add user-facing controls for enabling and disabling persistence.
+- [x] Add user-facing controls for enabling and disabling persistence, with a durable local preference and safe live SQLite lifecycle.
 - [x] Implement individual and full-history conversation export.
 - [x] Implement full-history deletion, including all saved SQLite conversation records.
 - [ ] Define long-term memory separately from raw chat history.
 - [x] Add tests proving that disabled persistence does not create a database or write conversation content.
 
-**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. The browser now displays the active persistence mode and explains its implications, but a user-facing control to switch modes still requires future work. One-click removal of the SQLite file itself and long-term memory also remain future work.
+**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. The browser can now enable or disable SQLite history without restarting the API. The choice is saved in a private settings file, and existing database records are retained when history is disabled. Switching is blocked during an active generation. One-click removal of the SQLite file itself and long-term memory remain future work.
 
 **Exit criteria:** users can understand what is stored, choose whether to store it, export it, and remove it.
 
