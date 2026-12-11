@@ -30,6 +30,13 @@ class ModelsResponse(BaseModel):
     models: list[AvailableModelResponse]
 
 
+class PersistenceSettingsResponse(BaseModel):
+    """Active persistence mode without exposing local filesystem paths."""
+
+    persistence_mode: Literal["ephemeral", "local"]
+    change_requires_restart: Literal[True] = True
+
+
 class CreateConversationRequest(BaseModel):
     """Optional model selection for a new ephemeral conversation."""
 

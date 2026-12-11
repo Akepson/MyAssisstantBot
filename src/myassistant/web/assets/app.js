@@ -24,6 +24,8 @@ const elements = {
   clearHistoryButton: document.getElementById("clear-history-button"),
   conversationList: document.getElementById("conversation-list"),
   conversationCount: document.getElementById("conversation-count"),
+  storageModeLabel: document.getElementById("storage-mode-label"),
+  storageModeDescription: document.getElementById("storage-mode-description"),
   messageList: document.getElementById("message-list"),
   welcomeCard: document.getElementById("welcome-card"),
   notice: document.getElementById("notice"),
@@ -57,6 +59,10 @@ function requireAuthentication(message) {
   elements.authPanel.hidden = false;
   elements.authHelp.textContent = message;
   elements.authTokenInput.value = "";
+  elements.storageModeLabel.textContent = "Connexion requise";
+  elements.storageModeLabel.dataset.mode = "";
+  elements.storageModeDescription.textContent =
+    "Connectez-vous pour consulter le mode de conservation actif.";
   elements.authToggleButton.hidden = true;
   setConnectionStatus("Authentification requise", "");
   updateControls();
@@ -468,6 +474,37 @@ async function apiErrorMessage(response) {
   return "La requête a échoué (HTTP " + response.status + ").";
 }
 
+async function loadPersistenceSettings() {
+  if (!state.apiToken) return;
+
+  try {
+    const response = await apiFetch(API_BASE + "/settings", {
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+
+    const payload = await response.json();
+    if (payload.persistence_mode !== "ephemeral" && payload.persistence_mode !== "local") {
+      throw new Error("Le mode de conservation retourné par l’API est inconnu.");
+    }
+
+    const localHistoryEnabled = payload.persistence_mode === "local";
+    elements.storageModeLabel.textContent = localHistoryEnabled
+      ? "Historique local actif"
+      : "Mode éphémère";
+    elements.storageModeLabel.dataset.mode = payload.persistence_mode;
+    elements.storageModeDescription.textContent = localHistoryEnabled
+      ? "Les échanges terminés sont sauvegardés dans une base SQLite sur cet appareil. Pour arrêter les sauvegardes, définissez MYASSISTANT_PERSISTENCE_MODE=ephemeral dans la configuration locale, puis redémarrez Akepson. Les données existantes restent présentes jusqu’à leur suppression. La base SQLite n’est pas chiffrée par Akepson."
+      : "Les conversations restent en mémoire pendant l’exécution du serveur et ne sont pas écrites dans une base de données. Pour activer l’historique local, définissez MYASSISTANT_PERSISTENCE_MODE=local dans la configuration locale, puis redémarrez Akepson.";
+  } catch (error) {
+    if (!state.apiToken) return;
+    elements.storageModeLabel.textContent = "Indisponible";
+    elements.storageModeLabel.dataset.mode = "";
+    elements.storageModeDescription.textContent =
+      error instanceof Error ? error.message : "Impossible de lire les réglages de confidentialité.";
+  }
+}
+
 async function loadModels() {
   if (!state.apiToken) {
     setConnectionStatus("Authentification requise", "");
@@ -509,6 +546,7 @@ async function loadModels() {
       setConnectionStatus("API locale authentifiée", "ready");
       clearNotice();
     }
+    await loadPersistenceSettings();
     await loadConversations();
   } catch (error) {
     if (!state.apiToken) {

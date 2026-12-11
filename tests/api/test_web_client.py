@@ -47,6 +47,10 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
     assert "exportConversation" in script.text
     assert "exportAllConversations" in script.text
     assert "deleteAllConversations" in script.text
+    assert "loadPersistenceSettings" in script.text
+    assert 'API_BASE + "/settings"' in script.text
+    assert 'id="storage-mode-label"' in page.text
+    assert ".storage-panel" in stylesheet.text
     assert 'id="export-history-button"' in page.text
     assert 'id="clear-history-button"' in page.text
     assert 'method: "PATCH"' in script.text

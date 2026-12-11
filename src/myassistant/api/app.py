@@ -15,6 +15,7 @@ from myassistant import __version__
 from myassistant.api.routes.conversations import router as conversations_router
 from myassistant.api.routes.health import router as health_router
 from myassistant.api.routes.models import router as models_router
+from myassistant.api.routes.settings import router as settings_router
 from myassistant.api.security import (
     ApiTokenMiddleware,
     RequestBodySizeLimitMiddleware,
@@ -97,6 +98,7 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.api_token = access_token
+    application.state.persistence_mode = active_settings.persistence_mode
     application.state.conversation_database = database
     application.add_middleware(
         RequestBodySizeLimitMiddleware,
@@ -125,6 +127,7 @@ def create_app(
     )
     application.include_router(health_router)
     application.include_router(models_router)
+    application.include_router(settings_router)
     application.include_router(conversations_router)
     application.mount(
         "/assets",

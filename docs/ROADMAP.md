@@ -78,7 +78,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Define long-term memory separately from raw chat history.
 - [x] Add tests proving that disabled persistence does not create a database or write conversation content.
 
-**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. A user-facing control to switch persistence modes, one-click removal of the SQLite file itself, and long-term memory remain future work.
+**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. The browser now displays the active persistence mode and explains its implications, but a user-facing control to switch modes still requires future work. One-click removal of the SQLite file itself and long-term memory also remain future work.
 
 **Exit criteria:** users can understand what is stored, choose whether to store it, export it, and remove it.
 
