@@ -4,9 +4,9 @@ import json
 import os
 import tempfile
 from pathlib import Path
-from typing import Literal, TypeAlias
+from typing import Literal
 
-PersistenceMode: TypeAlias = Literal["ephemeral", "local"]
+type PersistenceMode = Literal["ephemeral", "local"]
 
 
 class PersistencePreferencesError(RuntimeError):
