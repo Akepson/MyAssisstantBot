@@ -33,15 +33,19 @@ class PersistencePreferencesStore:
             raise PersistencePreferencesError(
                 "The local persistence settings file could not be read."
             ) from exc
-        if (
-            not isinstance(document, dict)
-            or document.get("format_version") != 1
-            or document.get("persistence_mode") not in {"ephemeral", "local"}
-        ):
+        if not isinstance(document, dict) or document.get("format_version") != 1:
             raise PersistencePreferencesError(
                 "The local persistence settings file has an unsupported format."
             )
-        return document["persistence_mode"]
+
+        mode = document.get("persistence_mode")
+        if mode == "ephemeral":
+            return "ephemeral"
+        if mode == "local":
+            return "local"
+        raise PersistencePreferencesError(
+            "The local persistence settings file has an unsupported format."
+        )
 
     def save(self, mode: PersistenceMode) -> None:
         """Replace the preference atomically and restrict the file to its owner."""

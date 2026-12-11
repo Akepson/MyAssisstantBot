@@ -5,6 +5,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
@@ -67,6 +68,7 @@ def create_app(
 
     preferences = PersistencePreferencesStore(active_settings.persistence_settings_path)
     saved_mode = preferences.load()
+    configuration_source: Literal["saved", "environment", "default"]
     if saved_mode is not None:
         persistence_mode = saved_mode
         configuration_source = "saved"
