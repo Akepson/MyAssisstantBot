@@ -11,6 +11,8 @@ from myassistant.application.ports.llm_provider import ProviderChunk
 from myassistant.config.settings import Settings
 from myassistant.domain.conversations.message import ChatMessage
 from myassistant.domain.models.available_model import AvailableModel
+from myassistant.infrastructure.persistence.sqlite.database import SQLiteDatabase
+from myassistant.infrastructure.persistence.sqlite.repository import SQLiteConversationRepository
 
 
 class FakeModelCatalog:
@@ -175,3 +177,71 @@ def test_database_initialization_failure_keeps_previous_mode(tmp_path: Path) -> 
         assert application.state.conversation_database is None
     finally:
         application.state.persistence_manager.close()
+
+def test_enabling_history_migrates_sessions_and_disabling_stops_future_writes(
+    tmp_path: Path,
+) -> None:
+    database_path = tmp_path / "history.sqlite3"
+    application = _create_app(tmp_path, database_path=database_path)
+
+    async def create_enable_disable_and_continue() -> tuple[str, tuple[object, ...]]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            assert created.status_code == 201
+            conversation_id = created.json()["id"]
+
+            first_turn = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Before enabling history"},
+            )
+            assert first_turn.status_code == 200
+            assert "event: message.completed" in first_turn.text
+
+            enabled = await client.put(
+                "/api/v1/settings/persistence",
+                json={"persistence_mode": "local"},
+            )
+            assert enabled.status_code == 200
+            database = application.state.conversation_database
+            assert database is not None
+            before_disable = SQLiteConversationRepository(database).list()
+            assert len(before_disable) == 1
+            saved_messages = before_disable[0].messages
+            assert [message.content for message in saved_messages] == [
+                "Before enabling history",
+                "OK",
+            ]
+
+            disabled = await client.put(
+                "/api/v1/settings/persistence",
+                json={"persistence_mode": "ephemeral"},
+            )
+            assert disabled.status_code == 200
+            assert application.state.conversation_database is None
+            assert database_path.is_file()
+
+            second_turn = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "After disabling history"},
+            )
+            assert second_turn.status_code == 200
+            assert "event: message.completed" in second_turn.text
+
+            return conversation_id, saved_messages
+
+    try:
+        conversation_id, saved_messages = asyncio.run(create_enable_disable_and_continue())
+        inspector = SQLiteDatabase(database_path)
+        try:
+            inspector.upgrade_schema()
+            persisted = SQLiteConversationRepository(inspector).list()
+        finally:
+            inspector.close()
+    finally:
+        application.state.persistence_manager.close()
+
+    assert len(persisted) == 1
+    assert str(persisted[0].id) == conversation_id
+    assert persisted[0].messages == saved_messages
+
