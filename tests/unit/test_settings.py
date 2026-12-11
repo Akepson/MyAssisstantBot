@@ -11,7 +11,8 @@ from myassistant.config.settings import Settings
 def test_privacy_friendly_defaults() -> None:
     settings = Settings(_env_file=None)
 
-    assert settings.persistence_mode == "ephemeral"
+    assert settings.persistence_mode is None
+    assert settings.persistence_settings_path == Path.home() / ".myassistant" / "settings.json"
     assert settings.ollama_host == "http://127.0.0.1:11434"
     assert settings.environment == "development"
     assert settings.api_token is None
@@ -36,10 +37,17 @@ def test_local_persistence_requires_an_explicit_mode() -> None:
     assert settings.persistence_mode == "local"
 
 
-def test_database_path_expands_home_directory() -> None:
-    settings = Settings(_env_file=None, database_path="~/.myassistant/test.sqlite3")
+def test_database_and_preferences_paths_expand_home_directory() -> None:
+    settings = Settings(
+        _env_file=None,
+        database_path="~/.myassistant/test.sqlite3",
+        persistence_settings_path="~/.myassistant/custom-settings.json",
+    )
 
     assert settings.database_path == Path.home() / ".myassistant" / "test.sqlite3"
+    assert settings.persistence_settings_path == (
+        Path.home() / ".myassistant" / "custom-settings.json"
+    )
 
 
 def test_context_window_can_be_configured_with_safe_bounds() -> None:
