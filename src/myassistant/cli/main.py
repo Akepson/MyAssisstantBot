@@ -77,7 +77,7 @@ def status() -> None:
     configure_logging(settings.log_level)
     typer.echo(f"Akepson {__version__}")
     typer.echo(f"Environment: {settings.environment}")
-    typer.echo(f"Persistence: {settings.persistence_mode}")
+    typer.echo(f"Persistence: {settings.persistence_mode or 'ephemeral'}")
     typer.echo(f"Default model: {settings.default_model}")
     typer.echo(f"Context window: {settings.max_context_messages} messages")
     typer.echo(f"Request timeout: {settings.request_timeout_seconds:g} seconds")
