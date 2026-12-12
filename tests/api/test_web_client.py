@@ -52,7 +52,10 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
     assert 'id="storage-mode-label"' in page.text
     assert 'id="enable-history-button"' in page.text
     assert 'id="disable-history-button"' in page.text
+    assert 'id="delete-local-history-button"' in page.text
     assert 'API_BASE + "/settings/persistence"' in script.text
+    assert 'API_BASE + "/settings/persistence/history"' in script.text
+    assert "deleteLocalHistory" in script.text
     assert 'method: "PUT"' in script.text
     assert "changePersistenceMode" in script.text
     assert ".storage-panel" in stylesheet.text
