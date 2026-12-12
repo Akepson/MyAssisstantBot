@@ -100,6 +100,39 @@
                 </button>
               </div>
             </section>
+            <section class="memory-panel" id="memory-panel" aria-label="Mémoires à long terme">
+              <div class="memory-panel-heading">
+                <h3>Mémoires à long terme</h3>
+                <span id="memory-count">0</span>
+              </div>
+              <p class="memory-explanation">
+                Seuls les éléments que vous ajoutez ici et confirmez sont conservés comme contexte de référence.
+                N’enregistrez pas de mots de passe, de clés API ou d’informations très sensibles.
+              </p>
+              <form id="memory-form" class="memory-form">
+                <label for="memory-content">À retenir</label>
+                <textarea id="memory-content" maxlength="2000" rows="3" placeholder="Écrivez une préférence ou un fait utile…" required></textarea>
+                <label for="memory-category">Catégorie</label>
+                <select id="memory-category">
+                  <option value="preference">Préférence</option>
+                  <option value="personal_context">Contexte personnel</option>
+                  <option value="project">Projet</option>
+                  <option value="other">Autre</option>
+                </select>
+                <label class="memory-consent" for="memory-consent">
+                  <input id="memory-consent" type="checkbox">
+                  Je confirme que je souhaite enregistrer cet élément dans la mémoire à long terme.
+                </label>
+                <button class="button button-quiet" id="memory-save-button" type="submit" disabled>Enregistrer</button>
+              </form>
+              <div class="memory-actions">
+                <button class="button button-quiet" id="memory-export-button" type="button" disabled>Exporter</button>
+                <button class="button button-quiet" id="memory-delete-all-button" type="button" disabled>Tout supprimer</button>
+              </div>
+              <div class="memory-list" id="memory-list" role="list">
+                <p class="conversation-empty">Connectez-vous pour charger les mémoires.</p>
+              </div>
+            </section>
           </aside>
 
           <section class="conversation-panel" aria-label="Discussion avec l’assistant">

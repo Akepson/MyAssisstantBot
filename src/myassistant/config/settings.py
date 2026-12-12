@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     persistence_mode: Literal["ephemeral", "local"] | None = None
     persistence_settings_path: Path = Path("~/.myassistant/settings.json")
     database_path: Path = Path("~/.myassistant/history.sqlite3")
+    memory_database_path: Path = Path("~/.myassistant/memory.sqlite3")
 
     @field_validator("ollama_host")
     @classmethod
@@ -41,7 +42,7 @@ class Settings(BaseSettings):
             raise ValueError("ollama_host must start with http:// or https://")
         return normalized
 
-    @field_validator("database_path", "persistence_settings_path")
+    @field_validator("database_path", "memory_database_path", "persistence_settings_path")
     @classmethod
     def expand_user_paths(cls, value: Path) -> Path:
         """Expand home-directory shorthands without creating local files."""

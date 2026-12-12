@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from myassistant import __version__
 from myassistant.api.routes.conversations import router as conversations_router
 from myassistant.api.routes.health import router as health_router
+from myassistant.api.routes.memories import router as memories_router
 from myassistant.api.routes.models import router as models_router
 from myassistant.api.routes.settings import router as settings_router
 from myassistant.api.security import (
@@ -29,6 +30,7 @@ from myassistant.config.persistence_preferences import PersistencePreferencesSto
 from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
 from myassistant.infrastructure.persistence.manager import PersistenceModeManager
+from myassistant.infrastructure.persistence.memory_manager import MemoryStoreManager
 from myassistant.infrastructure.persistence.sqlite.database import SQLiteDatabase
 from myassistant.infrastructure.persistence.sqlite.repository import SQLiteConversationRepository
 from myassistant.logging.setup import configure_logging
@@ -90,6 +92,7 @@ def create_app(
             raise
         repository = SQLiteConversationRepository(database)
 
+    memory_store = MemoryStoreManager(active_settings.memory_database_path)
     ollama_provider = OllamaProvider(host=active_settings.ollama_host)
     catalog_provider = (
         model_catalog_provider if model_catalog_provider is not None else ollama_provider
@@ -104,8 +107,10 @@ def create_app(
             request_timeout_seconds=active_settings.request_timeout_seconds,
             max_concurrent_generations=active_settings.max_concurrent_generations,
             repository=repository,
+            memory_repository=memory_store,
         )
     except Exception:
+        memory_store.close()
         if database is not None:
             database.close()
         raise
@@ -131,6 +136,7 @@ def create_app(
         try:
             yield
         finally:
+            memory_store.close()
             persistence_manager.close()
 
     application = FastAPI(
@@ -144,6 +150,7 @@ def create_app(
     )
     application.state.api_token = access_token
     application.state.persistence_manager = persistence_manager
+    application.state.memory_store = memory_store
     application.state.persistence_mode = persistence_mode
     application.state.conversation_database = persistence_manager.database
     application.state.model_catalog_provider = catalog_provider
@@ -161,6 +168,7 @@ def create_app(
     application.include_router(health_router)
     application.include_router(models_router)
     application.include_router(settings_router)
+    application.include_router(memories_router)
     application.include_router(conversations_router)
     application.mount(
         "/assets",

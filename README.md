@@ -28,6 +28,7 @@ The repository currently includes:
 - a FastAPI application with health, model-catalogue, and conversation endpoints, including listing, transcript retrieval, manual renaming, and opt-in SQLite history;
 - normalized Server-Sent Events for streamed assistant replies;
 - a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, conversation navigation, generated and manually editable titles, and individual deletion;
+- an explicitly user-approved long-term memory panel with separate SQLite storage, inspection, editing, export, and deletion;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
 
@@ -140,6 +141,7 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | Initial mode until a user choice is saved in the browser; `local` or `ephemeral` |
 | `MYASSISTANT_PERSISTENCE_SETTINGS_PATH` | `~/.myassistant/settings.json` | Private JSON file containing the mode selected in Akepson |
 | `MYASSISTANT_DATABASE_PATH` | `~/.myassistant/history.sqlite3` | SQLite file used only when persistence mode is `local` |
+| `MYASSISTANT_MEMORY_DATABASE_PATH` | `~/.myassistant/memory.sqlite3` | Separate SQLite file for explicitly approved long-term memories |
 
 See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 
@@ -148,6 +150,8 @@ See [the development guide](docs/DEVELOPMENT.md) for all settings and commands.
 The application defaults to ephemeral conversations: no conversation database is created and conversations disappear when the API process stops. In the browser's **Confidentialité** panel, choose **Activer l’historique local** to enable SQLite history immediately. Akepson saves the current conversations and future completed turns to the local database, and restores them after an API restart. The browser choice is stored atomically in `~/.myassistant/settings.json` (override its location with `MYASSISTANT_PERSISTENCE_SETTINGS_PATH`) and takes precedence over `MYASSISTANT_PERSISTENCE_MODE`, which is used only until a browser choice has been saved.
 
 Choose **Désactiver l’historique local** to stop further SQLite reads and writes without deleting existing records. The database file remains on disk; re-enable local history to browse or export those earlier records. The **Supprimer les données locales** control permanently clears current conversations and saved SQLite records, removes the database and its SQLite journal/WAL sidecars, and saves ephemeral mode as the new preference. It is also available when history is already disabled but an older database file remains. The application rejects this operation while a model generation is active. **Tout effacer** remains the lighter option: it removes conversation records but does not remove the SQLite file or disable local history. Deletion is application-level, not a guaranteed forensic overwrite of filesystem backups or external exports. SQLite is not encrypted by Akepson: protect the file with your operating system's disk-encryption feature and keep it out of Git. CLI conversations remain process-local.
+
+Long-term memory is separate from conversation history and is never inferred from chats. In the browser sidebar, add an item, choose a category, and tick the consent checkbox before saving. Akepson retains the consent time and marks each entry as user-confirmed. Approved items can be inspected, edited, exported as JSON, or individually removed; the “Tout supprimer” control removes all memory entries and the separate memory.sqlite3 file. Deleting conversation history does not remove long-term memory. Saved memory is added to future model requests as reference-only context, not appended to chat transcripts. Do not store passwords, API keys, or highly sensitive information. SQLite is not encrypted by Akepson.
 
 Keep `.env`, databases, model data, logs, and personal documents out of Git. The repository includes an `.env.example` with safe development defaults; never put API keys or personal data in it.
 

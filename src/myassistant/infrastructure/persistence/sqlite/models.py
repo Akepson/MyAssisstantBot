@@ -49,3 +49,18 @@ class ConversationMessageRow(Base):
     role: Mapped[str] = mapped_column(String(16), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     conversation: Mapped[ConversationRow] = relationship(back_populates="messages")
+
+
+class MemoryRow(Base):
+    """One user-approved memory item, stored separately from conversations."""
+
+    __tablename__ = "memory_items"
+    __table_args__ = (Index("ix_memory_items_updated_at", "updated_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consented_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    provenance: Mapped[str] = mapped_column(String(32), nullable=False)

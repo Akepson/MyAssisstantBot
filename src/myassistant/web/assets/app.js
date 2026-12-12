@@ -5,6 +5,8 @@ const state = {
   apiToken: null,
   conversationId: null,
   conversations: [],
+  memories: [],
+  memoryDatabaseAvailable: false,
   persistenceSettings: null,
   active: false,
   settingBusy: false,
@@ -31,6 +33,16 @@ const elements = {
   enableHistoryButton: document.getElementById("enable-history-button"),
   disableHistoryButton: document.getElementById("disable-history-button"),
   deleteLocalHistoryButton: document.getElementById("delete-local-history-button"),
+  memoryPanel: document.getElementById("memory-panel"),
+  memoryForm: document.getElementById("memory-form"),
+  memoryContent: document.getElementById("memory-content"),
+  memoryCategory: document.getElementById("memory-category"),
+  memoryConsent: document.getElementById("memory-consent"),
+  memorySaveButton: document.getElementById("memory-save-button"),
+  memoryCount: document.getElementById("memory-count"),
+  memoryList: document.getElementById("memory-list"),
+  memoryExportButton: document.getElementById("memory-export-button"),
+  memoryDeleteAllButton: document.getElementById("memory-delete-all-button"),
   messageList: document.getElementById("message-list"),
   welcomeCard: document.getElementById("welcome-card"),
   notice: document.getElementById("notice"),
@@ -72,6 +84,9 @@ function requireAuthentication(message) {
   elements.enableHistoryButton.hidden = true;
   elements.disableHistoryButton.hidden = true;
   elements.deleteLocalHistoryButton.hidden = true;
+  state.memories = [];
+  state.memoryDatabaseAvailable = false;
+  renderMemories();
   elements.authToggleButton.hidden = true;
   setConnectionStatus("Authentification requise", "");
   updateControls();
@@ -107,6 +122,14 @@ function updateControls() {
   elements.enableHistoryButton.disabled = busy;
   elements.disableHistoryButton.disabled = busy;
   elements.deleteLocalHistoryButton.disabled = busy;
+  elements.memoryPanel.hidden = !state.apiToken;
+  elements.memoryContent.disabled = busy || !state.apiToken;
+  elements.memoryCategory.disabled = busy || !state.apiToken;
+  elements.memoryConsent.disabled = busy || !state.apiToken;
+  elements.memorySaveButton.disabled = busy || !state.apiToken
+    || !elements.memoryContent.value.trim() || !elements.memoryConsent.checked;
+  elements.memoryExportButton.disabled = busy || state.memories.length === 0;
+  elements.memoryDeleteAllButton.disabled = busy || state.memories.length === 0;
   elements.authToggleButton.disabled = busy;
   elements.stopButton.hidden = !state.active;
   elements.conversationList.querySelectorAll("button").forEach((button) => {
@@ -537,6 +560,171 @@ async function loadPersistenceSettings() {
   }
 }
 
+function renderMemories() {
+  elements.memoryList.replaceChildren();
+  elements.memoryCount.textContent = String(state.memories.length);
+  if (state.memories.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "conversation-empty";
+    empty.textContent = state.apiToken ? "Aucune mémoire enregistrée." : "Connectez-vous pour charger les mémoires.";
+    elements.memoryList.append(empty);
+    updateControls();
+    return;
+  }
+  const labels = { preference: "Préférence", personal_context: "Contexte personnel", project: "Projet", other: "Autre" };
+  for (const memory of state.memories) {
+    const article = document.createElement("article");
+    article.className = "memory-item";
+    article.setAttribute("role", "listitem");
+    const content = document.createElement("p");
+    content.className = "memory-item-content";
+    content.textContent = memory.content;
+    const meta = document.createElement("span");
+    meta.className = "memory-item-meta";
+    meta.textContent = (labels[memory.category] || "Autre") + " · confirmé le " + formatConversationDate(memory.consented_at);
+    const actions = document.createElement("div");
+    actions.className = "memory-item-actions";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "button button-quiet";
+    edit.textContent = "Modifier";
+    edit.disabled = state.active || state.settingBusy;
+    edit.addEventListener("click", () => { void editMemory(memory); });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button button-quiet";
+    remove.textContent = "Supprimer";
+    remove.disabled = state.active || state.settingBusy;
+    remove.addEventListener("click", () => { void deleteMemory(memory); });
+    actions.append(edit, remove);
+    article.append(content, meta, actions);
+    elements.memoryList.append(article);
+  }
+  updateControls();
+}
+
+async function loadMemories() {
+  if (!state.apiToken) return;
+  try {
+    const response = await apiFetch(API_BASE + "/memories", { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    const payload = await response.json();
+    state.memories = Array.isArray(payload.memories) ? payload.memories : [];
+    state.memoryDatabaseAvailable = payload.database_available === true;
+    renderMemories();
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible de charger les mémoires.");
+  }
+}
+
+async function saveMemory(event) {
+  event.preventDefault();
+  const content = elements.memoryContent.value.trim();
+  if (!content || !elements.memoryConsent.checked || state.active || state.settingBusy) return;
+  state.settingBusy = true;
+  updateControls();
+  clearNotice();
+  try {
+    const response = await apiFetch(API_BASE + "/memories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ content, category: elements.memoryCategory.value, consent_confirmed: true }),
+    });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    elements.memoryContent.value = "";
+    elements.memoryConsent.checked = false;
+    await loadMemories();
+    setConnectionStatus("Mémoire enregistrée avec votre accord", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible d’enregistrer cette mémoire.");
+  } finally {
+    state.settingBusy = false;
+    updateControls();
+  }
+}
+
+async function editMemory(memory) {
+  const content = window.prompt("Modifier cette mémoire :", memory.content);
+  if (content === null) return;
+  const normalized = content.trim();
+  if (!normalized || normalized.length > 2000) {
+    showNotice("La mémoire doit contenir entre 1 et 2000 caractères.");
+    return;
+  }
+  if (!window.confirm("Confirmer cette modification de mémoire ?")) return;
+  state.settingBusy = true;
+  updateControls();
+  try {
+    const response = await apiFetch(API_BASE + "/memories/" + encodeURIComponent(memory.id), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ content: normalized, category: memory.category, consent_confirmed: true }),
+    });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    await loadMemories();
+    setConnectionStatus("Mémoire mise à jour", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible de modifier cette mémoire.");
+  } finally {
+    state.settingBusy = false;
+    updateControls();
+  }
+}
+
+async function deleteMemory(memory) {
+  if (!window.confirm("Supprimer cette mémoire définitivement ?")) return;
+  state.settingBusy = true;
+  updateControls();
+  try {
+    const response = await apiFetch(API_BASE + "/memories/" + encodeURIComponent(memory.id), { method: "DELETE" });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    await loadMemories();
+    setConnectionStatus("Mémoire supprimée", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible de supprimer cette mémoire.");
+  } finally {
+    state.settingBusy = false;
+    updateControls();
+  }
+}
+
+async function exportMemories() {
+  if (state.active || state.settingBusy || state.memories.length === 0) return;
+  state.settingBusy = true;
+  updateControls();
+  try {
+    await downloadExport(API_BASE + "/memories/export", "akepson-memories.json");
+    setConnectionStatus("Export des mémoires prêt", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible d’exporter les mémoires.");
+  } finally {
+    state.settingBusy = false;
+    updateControls();
+  }
+}
+
+async function deleteAllMemories() {
+  if (state.active || state.settingBusy || state.memories.length === 0) return;
+  if (!window.confirm("Supprimer toutes les mémoires approuvées et leur base SQLite séparée ? Cette action est irréversible.")) return;
+  state.settingBusy = true;
+  updateControls();
+  try {
+    const response = await apiFetch(API_BASE + "/memories", { method: "DELETE" });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+    const payload = await response.json();
+    state.memories = [];
+    state.memoryDatabaseAvailable = false;
+    renderMemories();
+    setConnectionStatus(payload.database_file_removed ? "Toutes les mémoires supprimées" : "Mémoires supprimées", "ready");
+  } catch (error) {
+    showNotice(error instanceof Error ? error.message : "Impossible de supprimer les mémoires.");
+    await loadMemories();
+  } finally {
+    state.settingBusy = false;
+    updateControls();
+  }
+}
+
 async function changePersistenceMode(mode) {
   if (state.active || state.settingBusy || !state.persistenceSettings) return;
 
@@ -671,6 +859,7 @@ async function loadModels() {
     }
     await loadPersistenceSettings();
     await loadConversations();
+    await loadMemories();
   } catch (error) {
     if (!state.apiToken) {
       setConnectionStatus("Authentification requise", "");
@@ -818,6 +1007,12 @@ async function sendMessage(content) {
     elements.messageInput.focus();
   }
 }
+
+elements.memoryForm.addEventListener("submit", (event) => { void saveMemory(event); });
+elements.memoryContent.addEventListener("input", updateControls);
+elements.memoryConsent.addEventListener("change", updateControls);
+elements.memoryExportButton.addEventListener("click", () => { void exportMemories(); });
+elements.memoryDeleteAllButton.addEventListener("click", () => { void deleteAllMemories(); });
 
 elements.authForm.addEventListener("submit", async (event) => {
   event.preventDefault();

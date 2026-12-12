@@ -66,3 +66,14 @@ def test_browser_client_and_assets_are_served_by_the_api() -> None:
     assert ".conversation-rename" in stylesheet.text
     assert "localStorage" not in script.text
     assert "sessionStorage" not in script.text
+
+    assert 'id="memory-panel"' in page.text
+    assert 'id="memory-form"' in page.text
+    assert 'id="memory-consent"' in page.text
+    assert 'id="memory-list"' in page.text
+    assert "loadMemories" in script.text
+    assert "saveMemory" in script.text
+    assert "exportMemories" in script.text
+    assert "deleteAllMemories" in script.text
+    assert 'API_BASE + "/memories"' in script.text
+    assert 'API_BASE + "/memories/export"' in script.text

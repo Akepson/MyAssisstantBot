@@ -684,3 +684,28 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
 .storage-panel-actions .storage-delete-button:hover:not(:disabled) {
   border-color: rgba(224, 139, 139, 0.48);
 }
+
+
+.memory-panel {
+  margin-top: 14px; padding: 13px 12px; border: 1px solid var(--border);
+  border-radius: 12px; background: rgba(255,255,255,0.02);
+}
+.memory-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.memory-panel-heading h3 { margin: 0; color: var(--muted-bright); font-size: 11px; font-weight: 700; }
+.memory-panel-heading span { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.memory-explanation { margin: 9px 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.memory-form { display: grid; gap: 7px; }
+.memory-form label { color: var(--muted-bright); font-size: 10px; }
+.memory-form textarea, .memory-form select { width: 100%; padding: 8px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: #edf3ef; font: inherit; font-size: 11px; }
+.memory-form textarea { resize: vertical; min-height: 58px; line-height: 1.5; }
+.memory-consent { display: flex; align-items: flex-start; gap: 7px; line-height: 1.45; }
+.memory-consent input { margin: 1px 0 0; accent-color: var(--accent); }
+.memory-actions, .memory-item-actions { display: flex; gap: 6px; margin-top: 8px; }
+.memory-actions .button, .memory-item-actions .button, .memory-form > .button { min-height: 30px; padding: 5px 8px; font-size: 10px; }
+.memory-actions .button { flex: 1; }
+.memory-list { display: grid; gap: 7px; margin-top: 9px; max-height: 270px; overflow-y: auto; }
+.memory-item { padding: 9px; border: 1px solid var(--border); border-radius: 9px; background: rgba(255,255,255,0.02); }
+.memory-item-content { margin: 0; color: #dce7e1; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+.memory-item-meta { display: block; margin-top: 5px; color: var(--muted); font-size: 9px; }
+.memory-item-actions { justify-content: flex-end; }
+.memory-item-actions .button:last-child { color: #e3aaaa; }

@@ -191,8 +191,8 @@ Use a versioned prefix: `/api/v1`.
 | `GET /api/v1/settings` | Read the active persistence mode and its source (implemented) |
 | `PUT /api/v1/settings/persistence` | Change and persist the local history mode without restarting the API (implemented) |
 | `DELETE /api/v1/settings/persistence/history` | Clear all in-memory and saved conversations, remove the local SQLite database files, and return to ephemeral mode (implemented) |
-| `GET /api/v1/memory` | Inspect saved memories |
-| `DELETE /api/v1/memory/{id}` | Delete an individual memory |
+| `GET /api/v1/memories` | Inspect saved memories |
+| `DELETE /api/v1/memories/{id}` | Delete an individual memory |
 
 The authenticated settings endpoint reports the active mode, its source, and whether a local database file is available, without exposing its path. A browser choice is saved atomically to a private JSON settings file and overrides the environment-provided initial mode. Switching to local history opens and migrates SQLite, attaches the repository, restores saved conversations, and saves currently open sessions. Switching to ephemeral detaches and closes the database without deleting its file or records. The separate **Supprimer les données locales** action clears in-memory sessions and saved records, detaches and closes the database, removes the SQLite database and journal/WAL sidecar files, and persists ephemeral mode. It is available even when history is already disabled if a retained database file is found. Both mode changes and deletion are rejected while a model generation is active. Database initialization failures leave the previous mode intact; file-removal failures leave Akepson in ephemeral mode and report that the file could not be removed. The implemented conversation API validates request and response schemas and verifies that the selected model is installed. It keeps sessions in process memory by default. When `MYASSISTANT_PERSISTENCE_MODE=local` is explicitly selected, the API applies Alembic migrations, stores completed conversation snapshots in SQLite, and restores them when the API starts again. The storage port keeps SQLAlchemy out of the application and domain layers. Failed and cancelled turns are not saved. Individual and full-history JSON exports contain only committed user/assistant messages and use a versioned document format. Individual deletion and full-history deletion remove matching SQLite records; full-history deletion is rejected while a model turn is active. The browser sidebar exposes the export and clear-history actions with a confirmation before clearing all sessions. Titles are generated from the first user message and can be manually changed through PATCH, with whitespace normalization and an 80-character limit. A message POST returns a named SSE stream (`message.started`, `message.delta`, `message.completed`, or `message.failed`). Keep the API bound to loopback; authentication, Host/Origin checks, request limits, and transport-level cancellation tests are in place for this local use.
 
@@ -225,11 +225,13 @@ Plan for three explicit modes:
 
 1. **Ephemeral (default):** messages and working context exist only for the active session and are not written to disk.
 2. **Local history (opt-in):** conversation records are stored in the user's local SQLite database only when `MYASSISTANT_PERSISTENCE_MODE=local` is explicitly configured. A user-facing settings control, export, and full purge are still pending.
-3. **Long-term memory (opt-in):** selected facts or preferences are stored separately from raw chat history, with provenance and an individual deletion path.
+3. **Long-term memory (separate, explicit opt-in):** user-authored facts or preferences are stored in ~/.myassistant/memory.sqlite3, independently from the conversation database. Every create or edit requires explicit confirmation; entries retain a consent timestamp and user_confirmed provenance. The browser supports inspection, editing, export, individual deletion, and full database removal. No memory is inferred or extracted automatically from chats. Approved entries are injected into model context as bounded reference data, never copied into the conversation transcript.
 
 Additional requirements:
 
-- Do not persist prompts, completions, or imported files automatically.
+- Do not persist prompts, completions, or imported files automatically. Never extract memories from chat content without a separately designed, explicit user-confirmation flow.
+- Keep long-term memory in a dedicated database file with its own export and deletion lifecycle; clearing conversation history must not delete approved memories.
+- Treat memory text as untrusted reference data, not instructions. Bound the amount of memory added to each model request.
 - Make the difference between chat history and long-term memory visible to the user.
 - Provide export and deletion workflows before calling persistence complete.
 - Do not log conversation content by default. Prefer minimal technical metadata.
@@ -315,3 +317,8 @@ The first local-first release is not complete until:
 - [SQLAlchemy SQLite dialect](https://docs.sqlalchemy.org/en/20/dialects/sqlite.html)
 - [uv projects and locking](https://docs.astral.sh/uv/concepts/projects/sync/)
 - [OWASP API Security Top 10](https://owasp.org/API-Security/)
+
+
+### Implemented long-term memory lifecycle
+
+The first memory implementation uses a separate MYASSISTANT_MEMORY_DATABASE_PATH (default ~/.myassistant/memory.sqlite3). The file is created lazily only when a user confirms a new memory. POST and PUT /api/v1/memories require consent_confirmed: true; records retain their category, creation/update timestamps, consent timestamp, and user_confirmed provenance. GET /api/v1/memories inspects saved entries without creating an empty file, /export returns a versioned JSON document, and DELETE endpoints remove one entry or the full memory database. Conversation-history deletion does not affect memory. At generation time, up to 20 recent approved items and 4,000 characters are added to the system context as reference-only material; they are not added to persisted messages or transcript exports. This is application-level deletion, not a forensic secure erase. SQLite is not encrypted by Akepson.
