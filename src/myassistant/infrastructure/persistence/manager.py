@@ -121,7 +121,6 @@ class PersistenceModeManager:
                 previous_database.close()
             return self.snapshot()
 
-
     def delete_local_history(self) -> tuple[int, bool]:
         """Erase all conversation data, remove SQLite files, and return to ephemeral mode."""
         with self._lock:

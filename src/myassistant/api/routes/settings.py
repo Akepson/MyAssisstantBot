@@ -53,7 +53,6 @@ def update_persistence_mode(
     return PersistenceSettingsResponse(**snapshot)
 
 
-
 @router.delete("/settings/persistence/history", response_model=LocalHistoryDeletionResponse)
 def delete_local_history(request: Request) -> LocalHistoryDeletionResponse:
     """Remove all local conversation data and turn persistence off."""

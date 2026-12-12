@@ -211,9 +211,14 @@ class ConversationSessionService:
                 )
 
             conversation_ids = set(self._sessions)
-            repositories = [repository for repository in (self._repository, extra_repository)
-                if repository is not None]
-            unique_repositories = list({id(repository): repository for repository in repositories}.values())
+            repositories = [
+                repository
+                for repository in (self._repository, extra_repository)
+                if repository is not None
+            ]
+            unique_repositories = list(
+                {id(repository): repository for repository in repositories}.values()
+            )
             for repository in unique_repositories:
                 conversation_ids.update(item.id for item in repository.list())
             for repository in unique_repositories:

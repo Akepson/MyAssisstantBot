@@ -249,6 +249,7 @@ def test_enabling_history_migrates_sessions_and_disabling_stops_future_writes(
     assert str(persisted[0].id) == conversation_id
     assert persisted[0].messages == saved_messages
 
+
 def test_delete_local_history_removes_database_and_persists_ephemeral_mode(
     tmp_path: Path,
 ) -> None:
@@ -302,6 +303,7 @@ def test_delete_local_history_removes_database_and_persists_ephemeral_mode(
 
         restarted = _create_app(tmp_path, database_path=database_path)
         try:
+
             async def read_after_restart() -> dict[str, object]:
                 transport = ASGITransport(app=restarted)
                 async with AsyncClient(
@@ -382,4 +384,3 @@ def test_delete_local_history_is_rejected_during_active_generation(tmp_path: Pat
         session.conversation.cancel_active_turn()
     finally:
         application.state.persistence_manager.close()
-
