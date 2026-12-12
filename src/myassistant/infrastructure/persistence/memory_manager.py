@@ -105,7 +105,8 @@ class MemoryStoreManager:
                     item.unlink(missing_ok=True)
             except OSError as exc:
                 raise MemoryStoreError(
-                    "Memory entries were cleared, but the memory database file could not be removed."
+                    "Memory entries were cleared, but the memory database "
+                    "file could not be removed."
                 ) from exc
             return deleted, not any(item.exists() for item in files)
 
