@@ -666,6 +666,7 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
 .storage-panel-actions .button {
   width: 100%;
   min-height: 32px;
+  flex: 1 1 100%;
   padding: 6px 8px;
   border-color: rgba(167, 215, 187, 0.18);
   font-size: 10px;
@@ -673,4 +674,13 @@ h1 { margin: 0; font-size: clamp(20px, 3vw, 27px); font-weight: 560; letter-spac
 
 .storage-panel-actions .button:hover:not(:disabled) {
   border-color: rgba(167, 215, 187, 0.32);
+}
+
+.storage-panel-actions .storage-delete-button {
+  border-color: rgba(224, 139, 139, 0.22);
+  color: #e3aaaa;
+}
+
+.storage-panel-actions .storage-delete-button:hover:not(:disabled) {
+  border-color: rgba(224, 139, 139, 0.48);
 }

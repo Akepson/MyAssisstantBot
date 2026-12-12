@@ -30,6 +30,7 @@ const elements = {
   storageModeDescription: document.getElementById("storage-mode-description"),
   enableHistoryButton: document.getElementById("enable-history-button"),
   disableHistoryButton: document.getElementById("disable-history-button"),
+  deleteLocalHistoryButton: document.getElementById("delete-local-history-button"),
   messageList: document.getElementById("message-list"),
   welcomeCard: document.getElementById("welcome-card"),
   notice: document.getElementById("notice"),
@@ -70,6 +71,7 @@ function requireAuthentication(message) {
     "Connectez-vous pour consulter le mode de conservation actif.";
   elements.enableHistoryButton.hidden = true;
   elements.disableHistoryButton.hidden = true;
+  elements.deleteLocalHistoryButton.hidden = true;
   elements.authToggleButton.hidden = true;
   setConnectionStatus("Authentification requise", "");
   updateControls();
@@ -100,8 +102,11 @@ function updateControls() {
   const mode = state.persistenceSettings?.persistence_mode;
   elements.enableHistoryButton.hidden = !state.apiToken || mode !== "ephemeral";
   elements.disableHistoryButton.hidden = !state.apiToken || mode !== "local";
+  elements.deleteLocalHistoryButton.hidden =
+    !state.apiToken || state.persistenceSettings?.local_history_available !== true;
   elements.enableHistoryButton.disabled = busy;
   elements.disableHistoryButton.disabled = busy;
+  elements.deleteLocalHistoryButton.disabled = busy;
   elements.authToggleButton.disabled = busy;
   elements.stopButton.hidden = !state.active;
   elements.conversationList.querySelectorAll("button").forEach((button) => {
@@ -498,9 +503,12 @@ function renderPersistenceSettings(payload) {
     ? "Historique local actif"
     : "Mode éphémère";
   elements.storageModeLabel.dataset.mode = payload.persistence_mode;
+  const localHistoryAvailable = payload.local_history_available === true;
   elements.storageModeDescription.textContent = localHistoryEnabled
-    ? "Les discussions terminées sont sauvegardées dans une base SQLite sur cet appareil. Désactiver l’historique arrête les prochaines lectures et écritures, mais ne supprime pas la base existante. Réactivez-le pour retrouver ou supprimer ces données. SQLite n’est pas chiffrée par Akepson."
-    : "Aucune nouvelle conversation n’est écrite sur disque. Une ancienne base SQLite reste conservée si elle existe ; réactivez l’historique local pour retrouver, exporter ou supprimer ces données. Activer l’historique sauvegardera aussi les discussions actuellement ouvertes.";
+    ? "Les discussions terminées sont sauvegardées dans une base SQLite sur cet appareil. Désactiver l’historique arrête les prochaines lectures et écritures sans supprimer les données. Le bouton de suppression retire la base locale et désactive la persistance. SQLite n’est pas chiffrée par Akepson."
+    : localHistoryAvailable
+      ? "Aucune nouvelle conversation n’est écrite sur disque. Une ancienne base SQLite est conservée. Vous pouvez réactiver l’historique pour la consulter ou supprimer définitivement les données locales avec le bouton ci-dessous."
+      : "Aucune nouvelle conversation n’est écrite sur disque et aucune base d’historique local n’est présente. Activer l’historique sauvegardera aussi les discussions actuellement ouvertes.";
   updateControls();
 }
 
@@ -561,6 +569,59 @@ async function changePersistenceMode(mode) {
     showNotice(error instanceof Error
       ? error.message
       : "Impossible de modifier le mode de conservation.");
+  } finally {
+    state.settingBusy = false;
+    updateControls();
+  }
+}
+
+
+async function deleteLocalHistory() {
+  if (
+    state.active ||
+    state.settingBusy ||
+    state.persistenceSettings?.local_history_available !== true
+  ) return;
+
+  const confirmed = window.confirm(
+    "Supprimer définitivement toutes les conversations en mémoire et le fichier SQLite local ? " +
+    "Akepson désactivera aussi l’historique local. Cette action est irréversible. " +
+    "Les exports JSON et les sauvegardes externes ne seront pas supprimés.",
+  );
+  if (!confirmed) return;
+
+  state.settingBusy = true;
+  updateControls();
+  clearNotice();
+
+  try {
+    const response = await apiFetch(API_BASE + "/settings/persistence/history", {
+      method: "DELETE",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error(await apiErrorMessage(response));
+
+    const payload = await response.json();
+    state.conversationId = null;
+    resetConversationView();
+    renderPersistenceSettings({
+      persistence_mode: payload.persistence_mode,
+      configuration_source: payload.configuration_source,
+      change_requires_restart: false,
+      local_history_available: false,
+    });
+    await loadConversations();
+    setConnectionStatus(
+      payload.database_file_removed
+        ? "Données locales supprimées"
+        : "Conversations supprimées",
+      "ready",
+    );
+  } catch (error) {
+    showNotice(error instanceof Error
+      ? error.message
+      : "Impossible de supprimer les données locales.");
+    await loadPersistenceSettings();
   } finally {
     state.settingBusy = false;
     updateControls();
@@ -815,6 +876,10 @@ elements.enableHistoryButton.addEventListener("click", () => {
 
 elements.disableHistoryButton.addEventListener("click", () => {
   void changePersistenceMode("ephemeral");
+});
+
+elements.deleteLocalHistoryButton.addEventListener("click", () => {
+  void deleteLocalHistory();
 });
 
 elements.newChatButton.addEventListener("click", () => {
