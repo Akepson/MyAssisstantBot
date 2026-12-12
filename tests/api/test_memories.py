@@ -165,6 +165,7 @@ def test_memory_is_reference_context_but_not_part_of_transcript(tmp_path: Path) 
                     "What is my project called?",
                     "OK",
                 ]
+
         asyncio.run(run())
         system = provider.messages[0][0]
         assert "user-approved memory" in system.content.lower()
