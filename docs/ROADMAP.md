@@ -75,10 +75,11 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add user-facing controls for enabling and disabling persistence, with a durable local preference and safe live SQLite lifecycle.
 - [x] Implement individual and full-history conversation export.
 - [x] Implement full-history deletion, including all saved SQLite conversation records.
+- [x] Add a confirmed control to remove the SQLite database and sidecars and return to ephemeral mode.
 - [ ] Define long-term memory separately from raw chat history.
 - [x] Add tests proving that disabled persistence does not create a database or write conversation content.
 
-**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. The browser can now enable or disable SQLite history without restarting the API. The choice is saved in a private settings file, and existing database records are retained when history is disabled. Switching is blocked during an active generation. One-click removal of the SQLite file itself and long-term memory remain future work.
+**Current result:** local history is explicitly opt-in and SQLite-backed. The browser can export one conversation or the full history as versioned JSON, and can clear all current and saved conversation records after confirmation. The API rejects a full purge while any model generation is active. The browser can now enable or disable SQLite history without restarting the API. The choice is saved in a private settings file, and existing database records are retained when history is disabled. Switching is blocked during an active generation. The browser can also remove the SQLite database and its sidecar files entirely, clearing all current conversations and returning the setting to ephemeral mode. This is an application-level file deletion, not a forensic secure erase. Explicit long-term memory remains future work.
 
 **Exit criteria:** users can understand what is stored, choose whether to store it, export it, and remove it.
 
