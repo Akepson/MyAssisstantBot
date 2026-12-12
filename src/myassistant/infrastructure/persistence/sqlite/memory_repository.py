@@ -52,8 +52,11 @@ class SQLiteMemoryRepository:
     def delete(self, memory_id: UUID) -> bool:
         """Delete one item and report whether a row was affected."""
         with self._database.session_factory() as session, session.begin():
-            result = session.execute(delete(MemoryRow).where(MemoryRow.id == str(memory_id)))
-            return bool(result.rowcount)
+            row = session.get(MemoryRow, str(memory_id))
+            if row is None:
+                return False
+            session.delete(row)
+            return True
 
     def delete_all(self) -> int:
         """Delete every saved memory and return the deleted row count."""

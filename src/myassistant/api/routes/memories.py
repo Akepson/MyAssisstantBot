@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1/memories", tags=["memory"])
 
 def _manager(request: Request) -> MemoryStoreManager:
     manager = getattr(request.app.state, "memory_store", None)
-    if manager is None:
+    if not isinstance(manager, MemoryStoreManager):
         raise RuntimeError("The local memory store has not been configured.")
     return manager
 
