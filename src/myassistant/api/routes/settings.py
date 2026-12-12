@@ -3,6 +3,7 @@
 from fastapi import APIRouter, HTTPException, Request, status
 
 from myassistant.api.schemas import (
+    LocalHistoryDeletionResponse,
     PersistenceSettingsResponse,
     UpdatePersistenceModeRequest,
 )
@@ -50,3 +51,36 @@ def update_persistence_mode(
     request.app.state.persistence_mode = snapshot["persistence_mode"]
     request.app.state.conversation_database = manager.database
     return PersistenceSettingsResponse(**snapshot)
+
+
+
+@router.delete("/settings/persistence/history", response_model=LocalHistoryDeletionResponse)
+def delete_local_history(request: Request) -> LocalHistoryDeletionResponse:
+    """Remove all local conversation data and turn persistence off."""
+    manager = request.app.state.persistence_manager
+    try:
+        conversations_deleted, database_file_removed = manager.delete_local_history()
+    except ConversationBusyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "conversation_busy",
+                "message": "Stop the active model response before removing local history.",
+            },
+        ) from exc
+    except PersistenceModeChangeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "code": "local_history_deletion_failed",
+                "message": str(exc),
+            },
+        ) from exc
+    finally:
+        request.app.state.persistence_mode = manager.snapshot()["persistence_mode"]
+        request.app.state.conversation_database = manager.database
+
+    return LocalHistoryDeletionResponse(
+        conversations_deleted=conversations_deleted,
+        database_file_removed=database_file_removed,
+    )

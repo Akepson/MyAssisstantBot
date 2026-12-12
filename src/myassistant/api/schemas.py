@@ -36,6 +36,16 @@ class PersistenceSettingsResponse(BaseModel):
     persistence_mode: Literal["ephemeral", "local"]
     configuration_source: Literal["saved", "environment", "default"]
     change_requires_restart: Literal[False] = False
+    local_history_available: bool
+
+
+class LocalHistoryDeletionResponse(BaseModel):
+    """Result of deleting local history and returning Akepson to ephemeral mode."""
+
+    persistence_mode: Literal["ephemeral"] = "ephemeral"
+    configuration_source: Literal["saved"] = "saved"
+    conversations_deleted: int = Field(ge=0)
+    database_file_removed: bool
 
 
 class UpdatePersistenceModeRequest(BaseModel):

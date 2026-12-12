@@ -195,8 +195,13 @@ class ConversationSessionService:
                 self._repository.delete(conversation_id)
             del self._sessions[conversation_id]
 
-    def delete_all_conversations(self) -> None:
-        """Clear every current session and saved record unless a turn is active."""
+    def delete_all_conversations(
+        self,
+        *,
+        extra_repository: ConversationRepository | None = None,
+        detach_repository: bool = False,
+    ) -> int:
+        """Clear sessions and repositories atomically, optionally detaching persistence."""
         with self._state_lock:
             if any(
                 session.conversation.active_turn is not None for session in self._sessions.values()
@@ -204,9 +209,20 @@ class ConversationSessionService:
                 raise ConversationBusyError(
                     "Cannot clear conversation history while a turn is active."
                 )
-            if self._repository is not None:
-                self._repository.delete_all()
+
+            conversation_ids = set(self._sessions)
+            repositories = [repository for repository in (self._repository, extra_repository)
+                if repository is not None]
+            unique_repositories = list({id(repository): repository for repository in repositories}.values())
+            for repository in unique_repositories:
+                conversation_ids.update(item.id for item in repository.list())
+            for repository in unique_repositories:
+                repository.delete_all()
+
             self._sessions.clear()
+            if detach_repository:
+                self._repository = None
+            return len(conversation_ids)
 
     def has_active_generation(self) -> bool:
         """Return whether any conversation is currently generating a model response."""
