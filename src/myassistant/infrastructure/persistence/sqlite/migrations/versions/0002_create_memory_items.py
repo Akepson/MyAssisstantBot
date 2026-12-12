@@ -24,9 +24,7 @@ def upgrade() -> None:
         sa.Column("provenance", sa.String(length=32), nullable=False),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(
-        "ix_memory_items_updated_at", "memory_items", ["updated_at"], unique=False
-    )
+    op.create_index("ix_memory_items_updated_at", "memory_items", ["updated_at"], unique=False)
 
 
 def downgrade() -> None:

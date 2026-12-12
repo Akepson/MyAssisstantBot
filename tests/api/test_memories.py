@@ -46,6 +46,7 @@ def _create_app(tmp_path: Path, provider: FakeLLMProvider | None = None):
 def test_reading_empty_memory_does_not_create_database(tmp_path: Path) -> None:
     application = _create_app(tmp_path)
     try:
+
         async def run() -> dict[str, object]:
             async with AsyncClient(
                 transport=ASGITransport(app=application), base_url="http://127.0.0.1"
@@ -53,6 +54,7 @@ def test_reading_empty_memory_does_not_create_database(tmp_path: Path) -> None:
                 response = await client.get("/api/v1/memories")
                 assert response.status_code == 200
                 return response.json()
+
         assert asyncio.run(run()) == {"memories": [], "database_available": False}
         assert not (tmp_path / "memory.sqlite3").exists()
     finally:
@@ -63,6 +65,7 @@ def test_reading_empty_memory_does_not_create_database(tmp_path: Path) -> None:
 def test_missing_consent_is_rejected_without_creating_database(tmp_path: Path) -> None:
     application = _create_app(tmp_path)
     try:
+
         async def run() -> int:
             async with AsyncClient(
                 transport=ASGITransport(app=application), base_url="http://127.0.0.1"
@@ -72,6 +75,7 @@ def test_missing_consent_is_rejected_without_creating_database(tmp_path: Path) -
                     json={"content": "Prefers concise answers", "category": "preference"},
                 )
                 return response.status_code
+
         assert asyncio.run(run()) == 422
         assert not (tmp_path / "memory.sqlite3").exists()
     finally:
@@ -83,6 +87,7 @@ def test_memory_crud_export_and_full_purge(tmp_path: Path) -> None:
     application = _create_app(tmp_path)
     path = tmp_path / "memory.sqlite3"
     try:
+
         async def run() -> None:
             async with AsyncClient(
                 transport=ASGITransport(app=application), base_url="http://127.0.0.1"
@@ -123,6 +128,7 @@ def test_memory_crud_export_and_full_purge(tmp_path: Path) -> None:
                 assert not path.exists()
                 after = await client.get("/api/v1/memories")
                 assert after.json() == {"memories": [], "database_available": False}
+
         asyncio.run(run())
     finally:
         application.state.memory_store.close()
@@ -133,6 +139,7 @@ def test_memory_is_reference_context_but_not_part_of_transcript(tmp_path: Path) 
     provider = FakeLLMProvider()
     application = _create_app(tmp_path, provider)
     try:
+
         async def run() -> None:
             async with AsyncClient(
                 transport=ASGITransport(app=application), base_url="http://127.0.0.1"
@@ -155,7 +162,8 @@ def test_memory_is_reference_context_but_not_part_of_transcript(tmp_path: Path) 
                 assert reply.status_code == 200 and "message.completed" in reply.text
                 detail = await client.get(f"/api/v1/conversations/{conversation_id}")
                 assert [item["content"] for item in detail.json()["messages"]] == [
-                    "What is my project called?", "OK"
+                    "What is my project called?",
+                    "OK",
                 ]
         asyncio.run(run())
         system = provider.messages[0][0]
@@ -169,6 +177,7 @@ def test_memory_is_reference_context_but_not_part_of_transcript(tmp_path: Path) 
 def test_deleting_conversation_database_does_not_delete_memory(tmp_path: Path) -> None:
     application = _create_app(tmp_path)
     try:
+
         async def run() -> None:
             async with AsyncClient(
                 transport=ASGITransport(app=application), base_url="http://127.0.0.1"
@@ -195,6 +204,7 @@ def test_deleting_conversation_database_does_not_delete_memory(tmp_path: Path) -
                 ]
                 assert (tmp_path / "memory.sqlite3").is_file()
                 assert not (tmp_path / "history.sqlite3").exists()
+
         asyncio.run(run())
     finally:
         application.state.memory_store.close()
