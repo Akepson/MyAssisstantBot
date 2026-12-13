@@ -16,7 +16,7 @@ Ollama does not need to be running for the health endpoint, CLI status command, 
 ```bash
 git clone https://github.com/Akepson/MyAssisstantBot.git
 cd MyAssisstantBot
-uv sync --group dev
+uv sync --locked --group dev
 cp .env.example .env
 ```
 
@@ -107,7 +107,7 @@ The context setting is a message-count limit, not a token counter. The engine ke
 
 The default `ephemeral` mode does not create a database or write conversation content to disk. To opt in to local history, set `MYASSISTANT_PERSISTENCE_MODE=local` in your ignored `.env` file. The API applies the packaged Alembic migrations during initialization and stores completed browser conversations in SQLite. The default database path is `~/.myassistant/history.sqlite3`; override it with `MYASSISTANT_DATABASE_PATH` when needed. Switching back to ephemeral mode stops loading and writing history but does not erase the existing file. SQLite is not encrypted by this application; use OS-level disk encryption and keep database files out of Git. Export and full-history purge controls are not implemented yet.
 
-`uv sync` creates or updates `uv.lock` when dependencies are resolved. Commit that file whenever dependencies change so every developer and CI run uses the same resolved versions.
+The committed `uv.lock` records the exact dependency resolution for the supported Python range. Install with `uv sync --locked --group dev`; this fails rather than silently changing the lockfile. When dependencies change, update `pyproject.toml`, run `uv lock`, review the lockfile diff, and commit both files.
 
 ## Local API
 

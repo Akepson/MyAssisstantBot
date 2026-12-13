@@ -13,10 +13,10 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add Ruff, mypy, pytest, and GitHub Actions.
 - [x] Add `.gitignore`, a safe environment example, and a development guide.
 - [x] Keep the original `MyBot.py` prototype intact during the migration.
-- [ ] Generate and commit `uv.lock` so local development and CI use the same resolved dependency set.
+- [x] Generate and commit `uv.lock` so local development and CI use the same resolved dependency set.
 - [ ] Run the setup instructions on the primary development machine and record any OS-specific notes.
 
-**Current result:** the Python package, CLI status command, FastAPI health endpoint, and initial tests are in place. GitHub Actions has passed on Python 3.12, 3.13, 3.14, and 3.15. The lockfile and a developer-machine smoke test are still part of foundation close-out.
+**Current result:** the Python package, CLI status command, FastAPI health endpoint, and initial tests are in place. GitHub Actions has passed on Python 3.12, 3.13, 3.14, and 3.15. A committed `uv.lock` now fixes the resolved dependency set for Python 3.12–3.15, and CI installs with `uv sync --locked --group dev`. The only remaining foundation close-out item is the developer-machine setup and smoke test.
 
 ## Phase 1 — Assistant engine and provider boundary
 

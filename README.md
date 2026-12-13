@@ -47,7 +47,7 @@ The original `MyBot.py` prototype is intentionally kept while the new engine is 
 ```bash
 git clone https://github.com/Akepson/MyAssisstantBot.git
 cd MyAssisstantBot
-uv sync --group dev
+uv sync --locked --group dev
 cp .env.example .env
 ```
 
