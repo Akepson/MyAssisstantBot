@@ -234,8 +234,7 @@ async def _run_chat(
                     print("Akepson: ", end="", flush=True)
                 elif isinstance(event, StreamRetrying):
                     typer.echo(
-                        f"Temporary provider issue; retrying {event.attempt}/"
-                        f"{event.max_attempts}."
+                        f"Temporary provider issue; retrying {event.attempt}/{event.max_attempts}."
                     )
                 elif isinstance(event, StreamDelta):
                     print(event.content, end="", flush=True)

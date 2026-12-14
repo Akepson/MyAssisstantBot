@@ -42,6 +42,4 @@ class StreamFailed:
     retryable: bool = False
 
 
-AssistantStreamEvent = (
-    StreamStarted | StreamRetrying | StreamDelta | StreamCompleted | StreamFailed
-)
+AssistantStreamEvent = StreamStarted | StreamRetrying | StreamDelta | StreamCompleted | StreamFailed

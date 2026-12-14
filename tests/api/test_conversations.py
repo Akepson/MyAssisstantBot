@@ -187,8 +187,6 @@ def test_sse_reports_transient_retry_and_streams_the_recovered_response() -> Non
         application.state.persistence_manager.close()
 
 
-
-
 def test_sse_marks_exhausted_transient_failure_as_retryable() -> None:
     provider = RetryOnceLLMProvider()
     application = create_app(
@@ -221,6 +219,7 @@ def test_sse_marks_exhausted_transient_failure_as_retryable() -> None:
         assert session.conversation.messages == ()
     finally:
         application.state.persistence_manager.close()
+
 
 def test_create_conversation_rejects_a_model_that_is_not_installed() -> None:
     application = _create_app(
