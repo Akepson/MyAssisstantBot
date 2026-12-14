@@ -288,6 +288,7 @@ async def _encode_sse(
     """Encode application events as named, UTF-8 friendly SSE messages."""
     try:
         async for event in events:
+            payload: dict[str, object]
             if isinstance(event, StreamStarted):
                 event_name = "message.started"
                 payload = {"model": event.model}
