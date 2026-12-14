@@ -230,7 +230,6 @@ def test_context_metadata_failure_uses_safe_fallback_window() -> None:
     assert provider.received_max_output == 1024
 
 
-
 class ScriptedLLMProvider:
     """Return one scripted outcome per new provider connection attempt."""
 

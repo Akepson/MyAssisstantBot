@@ -123,8 +123,6 @@ def test_create_conversation_and_stream_multiple_messages() -> None:
     assert llm.received_messages[1][0].role is MessageRole.SYSTEM
 
 
-
-
 class RetryOnceLLMProvider:
     """Fail the first connection before output, then return a normal response."""
 
@@ -187,6 +185,8 @@ def test_sse_reports_transient_retry_and_streams_the_recovered_response() -> Non
         application.state.persistence_manager.close()
 
 
+
+
 def test_sse_marks_exhausted_transient_failure_as_retryable() -> None:
     provider = RetryOnceLLMProvider()
     application = create_app(
@@ -219,7 +219,6 @@ def test_sse_marks_exhausted_transient_failure_as_retryable() -> None:
         assert session.conversation.messages == ()
     finally:
         application.state.persistence_manager.close()
-
 
 def test_create_conversation_rejects_a_model_that_is_not_installed() -> None:
     application = _create_app(
