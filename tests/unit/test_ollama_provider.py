@@ -163,6 +163,7 @@ def test_model_list_connection_error_is_safe() -> None:
         asyncio.run(provider.list_models())
     except LLMProviderError as exc:
         assert exc.code == "provider_unavailable"
+        assert exc.retryable is True
         assert "private connection detail" not in exc.public_message
     else:
         raise AssertionError("A connection problem should be reported.")
@@ -209,6 +210,7 @@ def test_connection_error_does_not_expose_exception_details() -> None:
         asyncio.run(run())
     except LLMProviderError as exc:
         assert exc.code == "provider_unavailable"
+        assert exc.retryable is True
         assert "private connection detail" not in exc.public_message
     else:
         raise AssertionError("A connection problem should be reported.")
@@ -325,3 +327,31 @@ def test_stream_chat_passes_context_and_output_limits_to_ollama() -> None:
 
     assert asyncio.run(run()) == ["Answer"]
     assert fake_client.request_options == {"num_ctx": 8192, "num_predict": 1024}
+
+
+def test_ollama_response_errors_are_retryable_only_for_transient_statuses() -> None:
+    async def get_error(status_code: int) -> LLMProviderError:
+        fake_client = FakeOllamaClient(
+            error=ResponseError("provider response", status_code=status_code)
+        )
+        provider = OllamaProvider(
+            host="http://127.0.0.1:11434",
+            client=cast(AsyncClient, fake_client),
+        )
+        try:
+            async for _ in provider.stream_chat(
+                model="llama3.2",
+                messages=[ChatMessage(role=MessageRole.USER, content="Hello")],
+            ):
+                pass
+        except LLMProviderError as exc:
+            return exc
+        raise AssertionError("The provider should have returned an error.")
+
+    transient = asyncio.run(get_error(503))
+    rate_limited = asyncio.run(get_error(429))
+    invalid_request = asyncio.run(get_error(400))
+
+    assert transient.retryable is True
+    assert rate_limited.retryable is True
+    assert invalid_request.retryable is False

@@ -113,6 +113,8 @@ def create_app(
             max_context_tokens=active_settings.max_context_tokens,
             reserved_output_tokens=active_settings.reserved_output_tokens,
             request_timeout_seconds=active_settings.request_timeout_seconds,
+            max_retries=active_settings.max_retries,
+            retry_base_delay_seconds=active_settings.retry_base_delay_seconds,
             max_concurrent_generations=active_settings.max_concurrent_generations,
             repository=repository,
             memory_repository=memory_store,

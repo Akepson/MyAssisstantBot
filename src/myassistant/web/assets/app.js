@@ -940,6 +940,8 @@ async function sendMessage(content) {
 
   let assistantMessage = null;
   let receivedFailure = false;
+  let receivedTerminal = false;
+  let receivedDelta = false;
 
   try {
     if (!state.conversationId) await createConversation();
@@ -962,34 +964,60 @@ async function sendMessage(content) {
 
     assistantMessage.body.textContent = "";
     await consumeEventStream(response, (eventName, data) => {
-      if (eventName === "message.delta") {
+      if (eventName === "message.retrying") {
+        assistantMessage.body.textContent =
+          "Connexion temporairement interrompue. Nouvelle tentative "
+          + String(data.attempt || "?") + "/" + String(data.max_attempts || "?") + "…";
+        assistantMessage.article.classList.add("message-pending");
+      } else if (eventName === "message.delta") {
+        if (!receivedDelta) assistantMessage.body.textContent = "";
+        receivedDelta = true;
         assistantMessage.body.textContent += data.content || "";
         assistantMessage.article.classList.remove("message-pending");
         scrollToLatestMessage();
       } else if (eventName === "message.completed") {
+        receivedTerminal = true;
         assistantMessage.body.textContent = data.content || assistantMessage.body.textContent;
         assistantMessage.article.classList.remove("message-pending");
         scrollToLatestMessage();
       } else if (eventName === "message.failed") {
         receivedFailure = true;
+        receivedTerminal = true;
         assistantMessage.body.textContent = data.message || "La génération a échoué.";
         assistantMessage.article.classList.remove("message-pending");
         assistantMessage.article.classList.add("message-error");
+        if (data.retryable === true) {
+          elements.messageInput.value = content;
+          resizeComposer();
+        }
       }
     });
 
-    if (receivedFailure) {
+    if (!receivedTerminal) {
+      assistantMessage.body.textContent =
+        "Connexion interrompue avant la fin. Votre message a été remis dans le champ de saisie pour réessayer.";
+      assistantMessage.article.classList.remove("message-pending");
+      assistantMessage.article.classList.add("message-error");
+      elements.messageInput.value = content;
+      resizeComposer();
+      setConnectionStatus("Connexion interrompue — message à renvoyer", "error");
+    } else if (receivedFailure) {
       setConnectionStatus("Réponse interrompue par le modèle", "error");
     } else {
       setConnectionStatus("API locale connectée", "ready");
     }
   } catch (error) {
     if (assistantMessage) {
-      assistantMessage.body.textContent = error && error.name === "AbortError"
+      const wasAborted = error && error.name === "AbortError";
+      assistantMessage.body.textContent = wasAborted
         ? "Génération interrompue."
         : (error instanceof Error ? error.message : "Une erreur est survenue.");
       assistantMessage.article.classList.remove("message-pending");
       assistantMessage.article.classList.add("message-error");
+      if (!wasAborted) {
+        elements.messageInput.value = content;
+        resizeComposer();
+      }
     } else {
       showNotice(error instanceof Error ? error.message : "Impossible d’envoyer le message.");
     }
@@ -997,7 +1025,7 @@ async function sendMessage(content) {
     if (error && error.name === "AbortError") {
       setConnectionStatus("Génération arrêtée", "");
     } else {
-      setConnectionStatus("Erreur de communication", "error");
+      setConnectionStatus("Erreur de communication — message conservé", "error");
     }
   } finally {
     state.active = false;

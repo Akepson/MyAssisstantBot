@@ -42,9 +42,9 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add a documented message-count context limit and trimming strategy.
 - [x] Add deterministic tests for stream events, cancellation, and turn state transitions.
 - [x] Keep CLI behavior on the shared application layer and Conversation aggregate.
-- [ ] Add retry policies and reconnect behavior.
+- [x] Add retry policies and reconnect behavior.
 
-**Current result:** the CLI uses an in-memory Conversation aggregate that tracks streaming, completed, failed, and cancelled turns. Failed and cancelled user messages are not added to committed model context. Retry policies and reconnect behavior remain follow-up work.
+**Current result:** the CLI and API share bounded retry behavior for transient Ollama failures before the first output delta. The engine uses exponential backoff within the overall request timeout, never restarts after partial output, and propagates cancellation during backoff. SSE clients receive a retry event. The browser detects streams that end without a terminal event and restores the original user draft for deliberate resubmission rather than replaying a potentially accepted POST.
 
 ## Phase 3 — Local API
 

@@ -77,6 +77,7 @@ class OllamaProvider:
                 public_message=(
                     "Could not connect to Ollama. Make sure it is running and try again."
                 ),
+                retryable=True,
             ) from exc
 
         available: list[AvailableModel] = []
@@ -150,6 +151,7 @@ class OllamaProvider:
             raise LLMProviderError(
                 code="provider_error",
                 public_message="Ollama returned an error while generating a response.",
+                retryable=exc.status_code in {408, 425, 429} or exc.status_code >= 500,
             ) from exc
         except Exception as exc:
             raise LLMProviderError(
@@ -157,6 +159,7 @@ class OllamaProvider:
                 public_message=(
                     "Could not connect to Ollama. Make sure it is running and try again."
                 ),
+                retryable=True,
             ) from exc
         finally:
             if stream is not None:

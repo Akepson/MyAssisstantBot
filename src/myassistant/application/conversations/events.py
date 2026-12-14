@@ -11,6 +11,15 @@ class StreamStarted:
 
 
 @dataclass(frozen=True, slots=True)
+class StreamRetrying:
+    """Signals that a transient failure will be retried before any output was sent."""
+
+    attempt: int
+    max_attempts: int
+    delay_seconds: float
+
+
+@dataclass(frozen=True, slots=True)
 class StreamDelta:
     """Carries a small piece of newly generated assistant text."""
 
@@ -26,10 +35,13 @@ class StreamCompleted:
 
 @dataclass(frozen=True, slots=True)
 class StreamFailed:
-    """Carries a safe error code and message for the client."""
+    """Carries a safe error code, message, and manual-retry hint for the client."""
 
     code: str
     message: str
+    retryable: bool = False
 
 
-AssistantStreamEvent = StreamStarted | StreamDelta | StreamCompleted | StreamFailed
+AssistantStreamEvent = (
+    StreamStarted | StreamRetrying | StreamDelta | StreamCompleted | StreamFailed
+)

@@ -59,6 +59,7 @@ def test_status_command_is_human_readable() -> None:
     assert "Persistence: ephemeral" in result.stdout
     assert "Context window: 40 messages / 8192 tokens" in result.stdout
     assert "Reserved output: 1024 tokens" in result.stdout
+    assert "Transient retries: 2" in result.stdout
     assert "Request timeout: 180 seconds" in result.stdout
     assert "does not write conversation content to disk" in result.stdout
 

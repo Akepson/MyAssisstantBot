@@ -9,6 +9,7 @@ from myassistant.application.conversations.events import (
     StreamCompleted,
     StreamDelta,
     StreamFailed,
+    StreamRetrying,
     StreamStarted,
 )
 from myassistant.application.conversations.stream_reply import StreamAssistantReply
@@ -229,6 +230,216 @@ def test_context_metadata_failure_uses_safe_fallback_window() -> None:
     assert provider.received_max_output == 1024
 
 
+
+class ScriptedLLMProvider:
+    """Return one scripted outcome per new provider connection attempt."""
+
+    def __init__(
+        self,
+        outcomes: Sequence[tuple[Sequence[str], Exception | None]],
+    ) -> None:
+        self.outcomes = tuple(outcomes)
+        self.calls = 0
+
+    async def stream_chat(
+        self,
+        *,
+        model: str,
+        messages: Sequence[ChatMessage],
+        context_window_tokens: int | None = None,
+        max_output_tokens: int | None = None,
+    ) -> AsyncIterator[ProviderChunk]:
+        outcome_index = min(self.calls, len(self.outcomes) - 1)
+        self.calls += 1
+        chunks, error = self.outcomes[outcome_index]
+        for content in chunks:
+            yield ProviderChunk(content=content)
+        if error is not None:
+            raise error
+
+
+def transient_provider_error() -> LLMProviderError:
+    return LLMProviderError(
+        code="provider_unavailable",
+        public_message="Ollama is temporarily unavailable.",
+        retryable=True,
+    )
+
+
+def test_transient_failure_before_first_delta_is_retried() -> None:
+    provider = ScriptedLLMProvider(
+        (
+            ((), transient_provider_error()),
+            (("Recovered", " response"), None),
+        )
+    )
+    use_case = StreamAssistantReply(
+        provider,
+        max_retries=1,
+        retry_base_delay_seconds=0.001,
+    )
+
+    async def run() -> list[object]:
+        return [
+            event
+            async for event in use_case.execute(
+                model="test",
+                messages=[user_message()],
+            )
+        ]
+
+    events = asyncio.run(run())
+
+    assert provider.calls == 2
+    assert events[0] == StreamStarted(model="test")
+    assert events[1] == StreamRetrying(
+        attempt=2,
+        max_attempts=2,
+        delay_seconds=0.001,
+    )
+    assert events[-3:] == [
+        StreamDelta(content="Recovered"),
+        StreamDelta(content=" response"),
+        StreamCompleted(content="Recovered response"),
+    ]
+
+
+def test_non_retryable_failure_is_not_retried() -> None:
+    failure = LLMProviderError(
+        code="model_not_found",
+        public_message="The model is missing.",
+    )
+    provider = ScriptedLLMProvider((((), failure), (("should not run",), None)))
+    use_case = StreamAssistantReply(
+        provider,
+        max_retries=3,
+        retry_base_delay_seconds=0.001,
+    )
+
+    async def run() -> list[object]:
+        return [
+            event
+            async for event in use_case.execute(
+                model="test",
+                messages=[user_message()],
+            )
+        ]
+
+    events = asyncio.run(run())
+
+    assert provider.calls == 1
+    assert not any(isinstance(event, StreamRetrying) for event in events)
+    assert events[-1] == StreamFailed(
+        code="model_not_found",
+        message="The model is missing.",
+    )
+
+
+def test_failure_after_first_delta_is_not_retried() -> None:
+    provider = ScriptedLLMProvider(
+        (
+            (("partial",), transient_provider_error()),
+            (("duplicate output",), None),
+        )
+    )
+    use_case = StreamAssistantReply(
+        provider,
+        max_retries=3,
+        retry_base_delay_seconds=0.001,
+    )
+
+    async def run() -> list[object]:
+        return [
+            event
+            async for event in use_case.execute(
+                model="test",
+                messages=[user_message()],
+            )
+        ]
+
+    events = asyncio.run(run())
+
+    assert provider.calls == 1
+    assert events[-2:] == [
+        StreamDelta(content="partial"),
+        StreamFailed(
+            code="provider_unavailable",
+            message="Ollama is temporarily unavailable.",
+            retryable=True,
+        ),
+    ]
+    assert not any(isinstance(event, StreamRetrying) for event in events)
+
+
+def test_retry_limit_is_bounded_and_reports_final_provider_error() -> None:
+    provider = ScriptedLLMProvider(
+        (
+            ((), transient_provider_error()),
+            ((), transient_provider_error()),
+            ((), transient_provider_error()),
+        )
+    )
+    use_case = StreamAssistantReply(
+        provider,
+        max_retries=2,
+        retry_base_delay_seconds=0.001,
+    )
+
+    async def run() -> list[object]:
+        return [
+            event
+            async for event in use_case.execute(
+                model="test",
+                messages=[user_message()],
+            )
+        ]
+
+    events = asyncio.run(run())
+
+    retries = [event for event in events if isinstance(event, StreamRetrying)]
+    assert provider.calls == 3
+    assert [event.attempt for event in retries] == [2, 3]
+    assert [event.delay_seconds for event in retries] == [0.001, 0.002]
+    assert events[-1] == StreamFailed(
+        code="provider_unavailable",
+        message="Ollama is temporarily unavailable.",
+        retryable=True,
+    )
+
+
+def test_cancellation_during_retry_backoff_stops_reconnecting() -> None:
+    provider = ScriptedLLMProvider((((), transient_provider_error()), (("never",), None)))
+    use_case = StreamAssistantReply(
+        provider,
+        max_retries=2,
+        retry_base_delay_seconds=1,
+    )
+
+    async def run() -> None:
+        async def consume() -> None:
+            async for event in use_case.execute(
+                model="test",
+                messages=[user_message()],
+            ):
+                if isinstance(event, StreamRetrying):
+                    task = asyncio.current_task()
+                    assert task is not None
+                    task.cancel()
+
+        with pytest.raises(asyncio.CancelledError):
+            await consume()
+
+    asyncio.run(run())
+    assert provider.calls == 1
+
+
+def test_retry_configuration_requires_safe_values() -> None:
+    with pytest.raises(ValueError, match="max_retries"):
+        StreamAssistantReply(FakeLLMProvider(), max_retries=-1)
+    with pytest.raises(ValueError, match="retry_base_delay_seconds"):
+        StreamAssistantReply(FakeLLMProvider(), retry_base_delay_seconds=0)
+
+
 def test_provider_errors_are_returned_as_safe_events() -> None:
     provider = FakeLLMProvider(
         error=LLMProviderError(
@@ -327,6 +538,7 @@ def test_request_timeout_is_reported_as_a_safe_event() -> None:
     assert events[-1] == StreamFailed(
         code="request_timeout",
         message="The model took too long to respond. Try again or choose a smaller model.",
+        retryable=True,
     )
 
 

@@ -121,7 +121,7 @@ curl -N -X POST http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID/messa
   -d '{"content":"Bonjour !"}'
 ```
 
-The stream emits `message.started`, `message.delta`, and either `message.completed` or `message.failed` events. Delete one conversation with `DELETE /api/v1/conversations/{id}`, or clear all current and saved conversations with `DELETE /api/v1/conversations`. The latter is rejected with HTTP 409 while a model turn is active. These endpoints require the same `Authorization` header. In local-history mode, deletions remove the corresponding SQLite records; in ephemeral mode they clear only the current process sessions.
+The stream emits `message.started`, optional `message.retrying` and `message.delta` events, then either `message.completed` or `message.failed`. Delete one conversation with `DELETE /api/v1/conversations/{id}`, or clear all current and saved conversations with `DELETE /api/v1/conversations`. The latter is rejected with HTTP 409 while a model turn is active. These endpoints require the same `Authorization` header. In local-history mode, deletions remove the corresponding SQLite records; in ephemeral mode they clear only the current process sessions.
 
 The API binds to loopback in this example. It rejects untrusted Host headers and cross-origin state-changing browser requests. Every `/api/v1` endpoint also requires a bearer token. By default, a temporary token is generated at server startup and printed in the terminal; paste it into the browser's local-connection panel. The token rotates when the server restarts. To keep a stable token, generate one with `openssl rand -hex 32` and set `MYASSISTANT_API_TOKEN` in your ignored `.env` file. The browser keeps the token only in page memory. Keep the loopback bind; this local token is not a reason to expose the API to your network or the Internet.
 
@@ -136,7 +136,9 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
 | `MYASSISTANT_MAX_CONTEXT_TOKENS` | `8192` | Maximum context window requested from Ollama, capped by model metadata |
 | `MYASSISTANT_RESERVED_OUTPUT_TOKENS` | `1024` | Tokens reserved for a generated answer |
-| `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
+| `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response, including retries |
+| `MYASSISTANT_MAX_RETRIES` | `2` | Bounded retries for transient provider failures before the first output chunk |
+| `MYASSISTANT_RETRY_BASE_DELAY_SECONDS` | `0.25` | Base delay for exponential retry backoff |
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
 | `MYASSISTANT_API_TOKEN` | generated at startup | Optional persistent bearer token; keep it secret in `.env` |

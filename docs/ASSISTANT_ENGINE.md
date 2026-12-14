@@ -63,13 +63,14 @@ The implementation follows the official [Ollama Python library streaming example
 | Event | Meaning |
 |---|---|
 | `StreamStarted` | The request has passed validation and is starting |
+| `StreamRetrying` | A transient pre-output provider failure is being retried with bounded backoff |
 | `StreamDelta` | A new piece of assistant text is available |
 | `StreamCompleted` | The full assistant response is ready to be added to session history |
 | `StreamFailed` | A safe error code and message are available |
 
 A successful request always ends with `StreamCompleted`, even when the provider emits only one text fragment. A failed request ends with `StreamFailed`. Cancellation is intentionally re-raised so the caller can stop the work rather than treating a cancelled response as a normal provider failure.
 
-A client must not add an assistant message to conversation history until it receives `StreamCompleted`. Both the CLI and API session service follow this rule through the Conversation aggregate, which commits the user and assistant messages together only after a completed event. The API serializes the four event types as `message.started`, `message.delta`, `message.completed`, and `message.failed` SSE events.
+A client must not add an assistant message to conversation history until it receives `StreamCompleted`. Both the CLI and API session service follow this rule through the Conversation aggregate, which commits the user and assistant messages together only after a completed event. The API serializes these events as `message.started`, `message.retrying`, `message.delta`, `message.completed`, and `message.failed` SSE events.
 
 ## Context window
 
@@ -83,6 +84,21 @@ Context selection applies two independent limits:
 Ollama model information is queried for the configured `num_ctx` value or the model architecture's `context_length`. Akepson caps that value at its configured token-window limit and sends the selected `num_ctx` and `num_predict` values with each request. When metadata is unavailable, the engine uses a conservative 4096-token fallback window. Context estimation is tokenizer-independent: it estimates from UTF-8 content size and message framing, so it is a useful budget rather than an exact token count. The current model-provider contract does not expose a tokenizer for arbitrary submitted prompts.
 
 If the required system instruction and latest user message alone exceed the available prompt budget, the request ends with a safe `context_budget_exceeded` event instead of silently dropping either message. Model requests are also bounded by `MYASSISTANT_REQUEST_TIMEOUT_SECONDS`, which defaults to `180` seconds. A timeout produces a safe `StreamFailed` event. Explicit user cancellation still propagates to the caller.
+
+## Retry and reconnect behavior
+
+The engine retries transient provider failures only when they occur before the first non-empty output delta:
+
+- `MYASSISTANT_MAX_RETRIES` defaults to `2`, meaning at most three provider attempts;
+- `MYASSISTANT_RETRY_BASE_DELAY_SECONDS` defaults to `0.25`; delays grow exponentially between attempts;
+- the retries and backoff share the existing `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` overall deadline;
+- Ollama network/connection failures and HTTP 408, 425, 429, and 5xx responses are marked retryable; missing models and other client errors are not;
+- once a `message.delta` has been emitted, the engine never restarts the provider stream, avoiding duplicated or contradictory text;
+- cancellation is never retried and stops any pending backoff immediately.
+
+The API exposes each reconnect attempt as `message.retrying` with the next attempt number, maximum attempts, and delay. The browser shows this state while the server retries its connection to the local model provider. A browser transport interruption is different: because replaying a POST could duplicate a request that the server already accepted, the client does not automatically resubmit it. When an SSE stream closes without `message.completed` or `message.failed`, the browser marks the response incomplete and restores the original user text in the composer for deliberate resubmission. Explicit Stop remains a cancellation and does not restore the message automatically.
+
+This is bounded provider reconnection, not resumable SSE: output already sent to a browser cannot be replayed or resumed from a token offset. A future durable request/job API could add resumable event history if that becomes necessary.
 
 ## Privacy behavior
 
@@ -145,7 +161,7 @@ The API exposes these local-only endpoints under `/api/v1`:
 | `POST /conversations/{id}/messages` | Submit one user message and receive a Server-Sent Events stream |
 | `DELETE /conversations/{id}` | Remove the in-memory session |
 
-The SSE event names are `message.started`, `message.delta`, `message.completed`, and `message.failed`. Each event's `data` field is JSON. A successful turn is committed to in-memory history; a failed or cancelled turn is not. Concurrent turns on one conversation are rejected with HTTP 409, unknown sessions return HTTP 404, and a model that is not installed returns HTTP 422.
+The SSE event names are `message.started`, optional `message.retrying`, `message.delta`, `message.completed`, and `message.failed`. Each event's `data` field is JSON. A successful turn is committed to in-memory history; a failed or cancelled turn is not. Concurrent turns on one conversation are rejected with HTTP 409, unknown sessions return HTTP 404, and a model that is not installed returns HTTP 422.
 
 Start the API on loopback only:
 
@@ -157,4 +173,4 @@ The API includes transport-level client-disconnect tests, bearer authentication 
 
 ## Next steps
 
-The next engine increment is retry policies and reconnect behavior.
+The next engine increment is to formalize client-facing generation status and diagnostics as the interface grows.

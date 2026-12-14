@@ -66,6 +66,8 @@ class ConversationSessionService:
         max_context_tokens: int = 8_192,
         reserved_output_tokens: int = 1_024,
         request_timeout_seconds: float = 180.0,
+        max_retries: int = 2,
+        retry_base_delay_seconds: float = 0.25,
         max_concurrent_generations: int = 2,
         repository: ConversationRepository | None = None,
         memory_repository: MemoryRepository | None = None,
@@ -78,6 +80,8 @@ class ConversationSessionService:
             max_context_tokens=max_context_tokens,
             reserved_output_tokens=reserved_output_tokens,
             request_timeout_seconds=request_timeout_seconds,
+            max_retries=max_retries,
+            retry_base_delay_seconds=retry_base_delay_seconds,
         )
         self._default_model = default_model
         self._state_lock = RLock()

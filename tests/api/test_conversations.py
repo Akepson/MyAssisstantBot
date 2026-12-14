@@ -123,6 +123,105 @@ def test_create_conversation_and_stream_multiple_messages() -> None:
     assert llm.received_messages[1][0].role is MessageRole.SYSTEM
 
 
+
+
+class RetryOnceLLMProvider:
+    """Fail the first connection before output, then return a normal response."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def stream_chat(
+        self,
+        *,
+        model: str,
+        messages: Sequence[ChatMessage],
+    ) -> AsyncIterator[ProviderChunk]:
+        self.calls += 1
+        if self.calls == 1:
+            raise LLMProviderError(
+                code="provider_unavailable",
+                public_message="Ollama is temporarily unavailable.",
+                retryable=True,
+            )
+        yield ProviderChunk(content="Recovered response")
+
+
+def test_sse_reports_transient_retry_and_streams_the_recovered_response() -> None:
+    provider = RetryOnceLLMProvider()
+    application = create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=provider,
+        settings=Settings(
+            _env_file=None,
+            environment="test",
+            max_retries=1,
+            retry_base_delay_seconds=0.001,
+        ),
+    )
+
+    async def run() -> tuple[str, str]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            response = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Please recover this request."},
+            )
+            return conversation_id, response.text
+
+    try:
+        conversation_id, body = asyncio.run(run())
+        assert provider.calls == 2
+        assert "event: message.retrying" in body
+        assert '"attempt": 2' in body
+        assert "event: message.completed" in body
+        assert '"content": "Recovered response"' in body
+        session = application.state.conversation_service.get_session(UUID(conversation_id))
+        assert [message.content for message in session.conversation.messages] == [
+            "Please recover this request.",
+            "Recovered response",
+        ]
+    finally:
+        application.state.persistence_manager.close()
+
+
+
+
+def test_sse_marks_exhausted_transient_failure_as_retryable() -> None:
+    provider = RetryOnceLLMProvider()
+    application = create_app(
+        model_catalog_provider=FakeModelCatalog((AvailableModel(name="llama3.2:latest"),)),
+        llm_provider=provider,
+        settings=Settings(
+            _env_file=None,
+            environment="test",
+            max_retries=0,
+        ),
+    )
+
+    async def run() -> tuple[str, str]:
+        transport = ASGITransport(app=application)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            created = await client.post("/api/v1/conversations", json={})
+            conversation_id = created.json()["id"]
+            response = await client.post(
+                f"/api/v1/conversations/{conversation_id}/messages",
+                json={"content": "Keep this request available to retry."},
+            )
+            return conversation_id, response.text
+
+    try:
+        conversation_id, body = asyncio.run(run())
+        assert provider.calls == 1
+        assert "event: message.failed" in body
+        assert '"retryable": true' in body
+        session = application.state.conversation_service.get_session(UUID(conversation_id))
+        assert session.conversation.messages == ()
+    finally:
+        application.state.persistence_manager.close()
+
 def test_create_conversation_rejects_a_model_that_is_not_installed() -> None:
     application = _create_app(
         model_catalog_provider=FakeModelCatalog((AvailableModel(name="qwen2.5:latest"),)),

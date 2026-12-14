@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     max_context_tokens: int = Field(default=8_192, ge=512, le=262_144)
     reserved_output_tokens: int = Field(default=1_024, ge=128, le=65_536)
     request_timeout_seconds: float = Field(default=180.0, gt=0, le=3600)
+    max_retries: int = Field(default=2, ge=0, le=5)
+    retry_base_delay_seconds: float = Field(default=0.25, gt=0, le=5)
     max_request_body_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
     max_concurrent_generations: int = Field(default=2, ge=1, le=8)
     api_token: SecretStr | None = None

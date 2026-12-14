@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 
 from myassistant.application.async_iterators import close_async_iterator
 from myassistant.application.conversations.context import (
@@ -14,10 +14,11 @@ from myassistant.application.conversations.events import (
     StreamCompleted,
     StreamDelta,
     StreamFailed,
+    StreamRetrying,
     StreamStarted,
 )
 from myassistant.application.ports.errors import LLMProviderError
-from myassistant.application.ports.llm_provider import LLMProvider
+from myassistant.application.ports.llm_provider import LLMProvider, ProviderChunk
 from myassistant.application.ports.model_context import ModelContextProvider
 from myassistant.domain.conversations.message import ChatMessage
 
@@ -39,6 +40,8 @@ class StreamAssistantReply:
         max_context_tokens: int = 8_192,
         reserved_output_tokens: int = 1_024,
         request_timeout_seconds: float = 180.0,
+        max_retries: int = 2,
+        retry_base_delay_seconds: float = 0.25,
     ) -> None:
         if max_context_messages < 2:
             raise ValueError("max_context_messages must be at least 2.")
@@ -48,12 +51,18 @@ class StreamAssistantReply:
             raise ValueError("reserved_output_tokens must be greater than 0.")
         if request_timeout_seconds <= 0:
             raise ValueError("request_timeout_seconds must be greater than 0.")
+        if max_retries < 0:
+            raise ValueError("max_retries cannot be negative.")
+        if retry_base_delay_seconds <= 0:
+            raise ValueError("retry_base_delay_seconds must be greater than 0.")
         self._provider = provider
         self._model_context_provider = model_context_provider
         self._max_context_messages = max_context_messages
         self._max_context_tokens = max_context_tokens
         self._reserved_output_tokens = reserved_output_tokens
         self._request_timeout_seconds = request_timeout_seconds
+        self._max_retries = max_retries
+        self._retry_base_delay_seconds = retry_base_delay_seconds
 
     async def _resolve_context_window(self, model: str) -> int | None:
         """Resolve a bounded context window; use a conservative fallback on lookup failure."""
@@ -86,10 +95,11 @@ class StreamAssistantReply:
         model: str,
         messages: Sequence[ChatMessage],
     ) -> AsyncGenerator[AssistantStreamEvent, None]:
-        """Stream a reply and convert provider output into stable application events.
+        """Stream a reply; retry transient failures only before the first output delta.
 
         The caller owns the session history. It should append the returned assistant
-        message only after receiving StreamCompleted.
+        message only after receiving StreamCompleted. Once a delta is sent to the
+        caller, the request is never restarted because doing so could duplicate text.
         """
         selected_model = model.strip()
         if not selected_model:
@@ -125,27 +135,61 @@ class StreamAssistantReply:
             )
             return
 
-        if context_window_tokens is None:
-            provider_stream = self._provider.stream_chat(
-                model=selected_model,
-                messages=context,
-            )
-        else:
-            provider_stream = self._provider.stream_chat(
-                model=selected_model,
-                messages=context,
-                context_window_tokens=context_window_tokens,
-                max_output_tokens=max_output_tokens,
-            )
-
         response_parts: list[str] = []
         try:
             async with asyncio.timeout(self._request_timeout_seconds):
-                async for chunk in provider_stream:
-                    if not chunk.content:
+                for attempt_index in range(self._max_retries + 1):
+                    provider_stream: AsyncIterator[ProviderChunk] | None = None
+                    try:
+                        provider_stream = (
+                            self._provider.stream_chat(
+                                model=selected_model,
+                                messages=context,
+                            )
+                            if context_window_tokens is None
+                            else self._provider.stream_chat(
+                                model=selected_model,
+                                messages=context,
+                                context_window_tokens=context_window_tokens,
+                                max_output_tokens=max_output_tokens,
+                            )
+                        )
+                        async for chunk in provider_stream:
+                            if not chunk.content:
+                                continue
+                            response_parts.append(chunk.content)
+                            yield StreamDelta(content=chunk.content)
+                    except LLMProviderError as exc:
+                        should_retry = (
+                            exc.retryable
+                            and not response_parts
+                            and attempt_index < self._max_retries
+                        )
+                        if not should_retry:
+                            raise
+
+                        delay_seconds = self._retry_base_delay_seconds * (2**attempt_index)
+                        next_attempt = attempt_index + 2
+                        logger.warning(
+                            "Retrying model request before first output "
+                            "(model=%s, attempt=%s, max_attempts=%s, code=%s)",
+                            selected_model,
+                            next_attempt,
+                            self._max_retries + 1,
+                            exc.code,
+                        )
+                        yield StreamRetrying(
+                            attempt=next_attempt,
+                            max_attempts=self._max_retries + 1,
+                            delay_seconds=delay_seconds,
+                        )
+                        await asyncio.sleep(delay_seconds)
                         continue
-                    response_parts.append(chunk.content)
-                    yield StreamDelta(content=chunk.content)
+                    finally:
+                        if provider_stream is not None:
+                            await close_async_iterator(provider_stream)
+                    # A clean but empty provider stream is not considered transient.
+                    break
         except asyncio.CancelledError:
             raise
         except TimeoutError:
@@ -159,15 +203,21 @@ class StreamAssistantReply:
                 message=(
                     "The model took too long to respond. Try again or choose a smaller model."
                 ),
+                retryable=True,
             )
             return
         except LLMProviderError as exc:
             logger.warning(
-                "Model provider request failed (model=%s, code=%s)",
+                "Model provider request failed (model=%s, code=%s, retryable=%s)",
                 selected_model,
                 exc.code,
+                exc.retryable,
             )
-            yield StreamFailed(code=exc.code, message=exc.public_message)
+            yield StreamFailed(
+                code=exc.code,
+                message=exc.public_message,
+                retryable=exc.retryable,
+            )
             return
         except Exception as exc:
             logger.error(
@@ -180,9 +230,6 @@ class StreamAssistantReply:
                 message="Something went wrong while generating a response. Please try again.",
             )
             return
-        finally:
-            # Closing the provider iterator releases its underlying HTTP stream.
-            await close_async_iterator(provider_stream)
 
         response = "".join(response_parts)
         if not response.strip():

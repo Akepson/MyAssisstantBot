@@ -30,6 +30,7 @@ from myassistant.application.conversations.events import (
     StreamCompleted,
     StreamDelta,
     StreamFailed,
+    StreamRetrying,
     StreamStarted,
 )
 from myassistant.application.conversations.session_service import (
@@ -290,6 +291,13 @@ async def _encode_sse(
             if isinstance(event, StreamStarted):
                 event_name = "message.started"
                 payload = {"model": event.model}
+            elif isinstance(event, StreamRetrying):
+                event_name = "message.retrying"
+                payload = {
+                    "attempt": event.attempt,
+                    "max_attempts": event.max_attempts,
+                    "delay_seconds": event.delay_seconds,
+                }
             elif isinstance(event, StreamDelta):
                 event_name = "message.delta"
                 payload = {"content": event.content}
@@ -298,7 +306,11 @@ async def _encode_sse(
                 payload = {"content": event.content}
             elif isinstance(event, StreamFailed):
                 event_name = "message.failed"
-                payload = {"code": event.code, "message": event.message}
+                payload = {
+                    "code": event.code,
+                    "message": event.message,
+                    "retryable": event.retryable,
+                }
             else:
                 continue
 

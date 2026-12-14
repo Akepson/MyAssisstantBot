@@ -10,6 +10,7 @@ from myassistant.application.conversations.events import (
     StreamCompleted,
     StreamDelta,
     StreamFailed,
+    StreamRetrying,
     StreamStarted,
 )
 from myassistant.application.conversations.prompt import DEFAULT_SYSTEM_PROMPT
@@ -84,6 +85,7 @@ def status() -> None:
         f"{settings.max_context_tokens} tokens"
     )
     typer.echo(f"Reserved output: {settings.reserved_output_tokens} tokens")
+    typer.echo(f"Transient retries: {settings.max_retries}")
     typer.echo(f"Request timeout: {settings.request_timeout_seconds:g} seconds")
     typer.echo("This foundation does not write conversation content to disk.")
 
@@ -170,6 +172,8 @@ def chat(
                 max_context_tokens=settings.max_context_tokens,
                 reserved_output_tokens=settings.reserved_output_tokens,
                 request_timeout_seconds=settings.request_timeout_seconds,
+                max_retries=settings.max_retries,
+                retry_base_delay_seconds=settings.retry_base_delay_seconds,
             )
         )
     except KeyboardInterrupt:
@@ -184,6 +188,8 @@ async def _run_chat(
     max_context_tokens: int,
     reserved_output_tokens: int,
     request_timeout_seconds: float,
+    max_retries: int,
+    retry_base_delay_seconds: float,
 ) -> None:
     """Run one ephemeral terminal conversation using the shared application engine."""
     provider = OllamaProvider(host=ollama_host)
@@ -194,6 +200,8 @@ async def _run_chat(
         max_context_tokens=max_context_tokens,
         reserved_output_tokens=reserved_output_tokens,
         request_timeout_seconds=request_timeout_seconds,
+        max_retries=max_retries,
+        retry_base_delay_seconds=retry_base_delay_seconds,
     )
     conversation = Conversation(
         system_message=ChatMessage(
@@ -224,6 +232,11 @@ async def _run_chat(
             ):
                 if isinstance(event, StreamStarted):
                     print("Akepson: ", end="", flush=True)
+                elif isinstance(event, StreamRetrying):
+                    typer.echo(
+                        f"Temporary provider issue; retrying {event.attempt}/"
+                        f"{event.max_attempts}."
+                    )
                 elif isinstance(event, StreamDelta):
                     print(event.content, end="", flush=True)
                 elif isinstance(event, StreamCompleted):

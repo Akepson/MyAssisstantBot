@@ -123,3 +123,28 @@ def test_token_context_budget_rejects_unreasonable_values() -> None:
 
     with pytest.raises(ValidationError, match="reserved_output_tokens"):
         Settings(_env_file=None, reserved_output_tokens=32)
+
+
+def test_retry_configuration_has_safe_defaults() -> None:
+    settings = Settings(_env_file=None)
+
+    assert settings.max_retries == 2
+    assert settings.retry_base_delay_seconds == 0.25
+
+
+def test_retry_configuration_can_be_customized() -> None:
+    settings = Settings(
+        _env_file=None,
+        max_retries=4,
+        retry_base_delay_seconds=0.5,
+    )
+
+    assert settings.max_retries == 4
+    assert settings.retry_base_delay_seconds == 0.5
+
+
+def test_retry_configuration_rejects_unreasonable_values() -> None:
+    with pytest.raises(ValidationError, match="max_retries"):
+        Settings(_env_file=None, max_retries=6)
+    with pytest.raises(ValidationError, match="retry_base_delay_seconds"):
+        Settings(_env_file=None, retry_base_delay_seconds=0)
