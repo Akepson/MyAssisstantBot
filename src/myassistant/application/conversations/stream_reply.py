@@ -75,11 +75,7 @@ class StreamAssistantReply:
             )
             discovered = None
 
-        if (
-            discovered is None
-            or isinstance(discovered, bool)
-            or discovered < 1
-        ):
+        if discovered is None or isinstance(discovered, bool) or discovered < 1:
             discovered = DEFAULT_FALLBACK_CONTEXT_TOKENS
 
         return min(discovered, self._max_context_tokens)

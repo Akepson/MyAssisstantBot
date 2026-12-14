@@ -73,9 +73,12 @@ def select_context(
     used_tokens = estimate_message_tokens(candidates[-1])
     for message in reversed(candidates[:-1]):
         message_tokens = estimate_message_tokens(message)
-        if used_tokens + message_tokens + (
-            estimate_message_tokens(system_message) if system_message is not None else 0
-        ) > max_tokens:
+        if (
+            used_tokens
+            + message_tokens
+            + (estimate_message_tokens(system_message) if system_message is not None else 0)
+            > max_tokens
+        ):
             break
         selected.append(message)
         used_tokens += message_tokens
