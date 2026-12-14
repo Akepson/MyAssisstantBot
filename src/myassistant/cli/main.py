@@ -79,7 +79,11 @@ def status() -> None:
     typer.echo(f"Environment: {settings.environment}")
     typer.echo(f"Persistence: {settings.persistence_mode or 'ephemeral'}")
     typer.echo(f"Default model: {settings.default_model}")
-    typer.echo(f"Context window: {settings.max_context_messages} messages")
+    typer.echo(
+        f"Context window: {settings.max_context_messages} messages / "
+        f"{settings.max_context_tokens} tokens"
+    )
+    typer.echo(f"Reserved output: {settings.reserved_output_tokens} tokens")
     typer.echo(f"Request timeout: {settings.request_timeout_seconds:g} seconds")
     typer.echo("This foundation does not write conversation content to disk.")
 
@@ -163,6 +167,8 @@ def chat(
                 model=selected_model,
                 ollama_host=settings.ollama_host,
                 max_context_messages=settings.max_context_messages,
+                max_context_tokens=settings.max_context_tokens,
+                reserved_output_tokens=settings.reserved_output_tokens,
                 request_timeout_seconds=settings.request_timeout_seconds,
             )
         )
@@ -175,13 +181,18 @@ async def _run_chat(
     model: str,
     ollama_host: str,
     max_context_messages: int,
+    max_context_tokens: int,
+    reserved_output_tokens: int,
     request_timeout_seconds: float,
 ) -> None:
     """Run one ephemeral terminal conversation using the shared application engine."""
     provider = OllamaProvider(host=ollama_host)
     assistant = StreamAssistantReply(
         provider,
+        model_context_provider=provider,
         max_context_messages=max_context_messages,
+        max_context_tokens=max_context_tokens,
+        reserved_output_tokens=reserved_output_tokens,
         request_timeout_seconds=request_timeout_seconds,
     )
     conversation = Conversation(

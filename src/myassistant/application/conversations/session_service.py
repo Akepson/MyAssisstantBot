@@ -21,6 +21,7 @@ from myassistant.application.ports.conversation_repository import (
 )
 from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.memory_repository import MemoryRepository
+from myassistant.application.ports.model_context import ModelContextProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
 from myassistant.domain.conversations.conversation import Conversation
 from myassistant.domain.conversations.message import ChatMessage, MessageRole
@@ -60,7 +61,10 @@ class ConversationSessionService:
         model_catalog: ModelCatalogProvider,
         llm_provider: LLMProvider,
         default_model: str,
+        model_context_provider: ModelContextProvider | None = None,
         max_context_messages: int = 40,
+        max_context_tokens: int = 8_192,
+        reserved_output_tokens: int = 1_024,
         request_timeout_seconds: float = 180.0,
         max_concurrent_generations: int = 2,
         repository: ConversationRepository | None = None,
@@ -69,7 +73,10 @@ class ConversationSessionService:
         self._model_catalog = model_catalog
         self._assistant = StreamAssistantReply(
             llm_provider,
+            model_context_provider=model_context_provider,
             max_context_messages=max_context_messages,
+            max_context_tokens=max_context_tokens,
+            reserved_output_tokens=reserved_output_tokens,
             request_timeout_seconds=request_timeout_seconds,
         )
         self._default_model = default_model

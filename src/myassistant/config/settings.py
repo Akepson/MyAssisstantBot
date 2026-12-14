@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     ollama_host: str = "http://127.0.0.1:11434"
     default_model: str = Field(default="llama3.2", min_length=1)
     max_context_messages: int = Field(default=40, ge=2, le=200)
+    max_context_tokens: int = Field(default=8_192, ge=512, le=262_144)
+    reserved_output_tokens: int = Field(default=1_024, ge=128, le=65_536)
     request_timeout_seconds: float = Field(default=180.0, gt=0, le=3600)
     max_request_body_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
     max_concurrent_generations: int = Field(default=2, ge=1, le=8)

@@ -73,17 +73,16 @@ A client must not add an assistant message to conversation history until it rece
 
 ## Context window
 
-The first context strategy uses a configurable message-count limit:
+Context selection applies two independent limits:
 
-- `MYASSISTANT_MAX_CONTEXT_MESSAGES` defaults to `40`;
-- the first system instruction is retained;
-- the most recent conversation messages fill the remaining slots;
-- the latest message must be from the user;
-- the value is a message count, not a token estimate.
+- `MYASSISTANT_MAX_CONTEXT_MESSAGES` defaults to `40` and remains a hard message-count ceiling;
+- `MYASSISTANT_MAX_CONTEXT_TOKENS` defaults to `8192` and caps the context window Akepson requests from Ollama;
+- `MYASSISTANT_RESERVED_OUTPUT_TOKENS` defaults to `1024` and reserves room for the generated answer (the effective reserve is also limited to one quarter of the selected context window);
+- the first system instruction and latest user message are retained; older messages are removed from the oldest end until the estimated prompt fits.
 
-Model requests are also bounded by `MYASSISTANT_REQUEST_TIMEOUT_SECONDS`, which defaults to `180` seconds. A timeout produces a safe `StreamFailed` event rather than leaving the caller waiting indefinitely. Explicit user cancellation still propagates to the caller.
+Ollama model information is queried for the configured `num_ctx` value or the model architecture's `context_length`. Akepson caps that value at its configured token-window limit and sends the selected `num_ctx` and `num_predict` values with each request. When metadata is unavailable, the engine uses a conservative 4096-token fallback window. Context estimation is tokenizer-independent: it estimates from UTF-8 content size and message framing, so it is a useful budget rather than an exact token count. The current model-provider contract does not expose a tokenizer for arbitrary submitted prompts.
 
-This gives the prototype a predictable upper bound without pretending that one message always equals a fixed number of tokens. A later context-budgeting layer can use model-specific token estimates while keeping the same provider port.
+If the required system instruction and latest user message alone exceed the available prompt budget, the request ends with a safe `context_budget_exceeded` event instead of silently dropping either message. Model requests are also bounded by `MYASSISTANT_REQUEST_TIMEOUT_SECONDS`, which defaults to `180` seconds. A timeout produces a safe `StreamFailed` event. Explicit user cancellation still propagates to the caller.
 
 ## Privacy behavior
 
@@ -154,12 +153,8 @@ Start the API on loopback only:
 uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Full transport-level client-disconnect tests, local-client authentication, strict CORS, Host/Origin validation, and request limits remain future hardening work. Do not expose this API to a network.
+The API includes transport-level client-disconnect tests, bearer authentication for versioned endpoints, Host and Origin checks, and request-body limits. Keep it bound to loopback.
 
 ## Next steps
 
-The next engine increments are:
-
-1. exercise cancellation through real API client disconnects;
-2. add local-client authentication and request-origin protections;
-3. add provider-aware context budgeting.
+The next engine increment is retry policies and reconnect behavior.

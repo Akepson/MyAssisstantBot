@@ -14,9 +14,9 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add `.gitignore`, a safe environment example, and a development guide.
 - [x] Keep the original `MyBot.py` prototype intact during the migration.
 - [x] Generate and commit `uv.lock` so local development and CI use the same resolved dependency set.
-- [ ] Run the setup instructions on the primary development machine and record any OS-specific notes.
+- [x] Run the setup instructions on the primary development machine and record any OS-specific notes.
 
-**Current result:** the Python package, CLI status command, FastAPI health endpoint, and initial tests are in place. GitHub Actions has passed on Python 3.12, 3.13, 3.14, and 3.15. A committed `uv.lock` now fixes the resolved dependency set for Python 3.12–3.15, and CI installs with `uv sync --locked --group dev`. The only remaining foundation close-out item is the developer-machine setup and smoke test.
+**Current result:** the Python package, CLI status command, FastAPI health endpoint, and initial tests are in place. GitHub Actions has passed on Python 3.12, 3.13, 3.14, and 3.15. A committed `uv.lock` now fixes the resolved dependency set for Python 3.12–3.15, and CI installs with `uv sync --locked --group dev`. The developer-machine setup and smoke test completed on macOS with Python 3.15.2; `uv sync --locked --group dev` succeeded and all 121 tests passed in a clean environment.
 
 ## Phase 1 — Assistant engine and provider boundary
 
@@ -31,9 +31,9 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Add a separate provider-neutral model catalogue and local Ollama discovery.
 - [x] Add explicit Conversation and Turn lifecycle entities with completed, failed, and cancelled states.
 - [x] Add a configurable request timeout with a safe failure event.
-- [ ] Add model-aware token budgeting.
+- [x] Add model-aware token budgeting.
 
-**Current result:** the provider-neutral streaming use case, Ollama adapter, bounded message context, interactive CLI, and read-only installed-model catalogue are implemented and covered by tests. Token-aware budgeting remains follow-up work. Conversation and Turn lifecycle state, timeout, cancellation, provider errors, and model discovery are covered by unit tests.
+**Current result:** the provider-neutral streaming use case, Ollama adapter, interactive CLI, and read-only installed-model catalogue are implemented and covered by tests. Context selection preserves the system instruction and latest user message while applying both a message-count ceiling and a model-aware estimated-token budget. Ollama model metadata supplies the context window where available; requests cap that window and reserve output tokens. Metadata failures use a conservative fallback. Conversation and Turn lifecycle state, timeout, cancellation, provider errors, and model discovery are covered by unit tests.
 
 ## Phase 2 — Conversation lifecycle
 
@@ -44,7 +44,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Keep CLI behavior on the shared application layer and Conversation aggregate.
 - [ ] Add retry policies and reconnect behavior.
 
-**Current result:** the CLI uses an in-memory Conversation aggregate that tracks streaming, completed, failed, and cancelled turns. Failed and cancelled user messages are not added to committed model context. Retry behavior and token-aware context budgeting remain follow-up work.
+**Current result:** the CLI uses an in-memory Conversation aggregate that tracks streaming, completed, failed, and cancelled turns. Failed and cancelled user messages are not added to committed model context. Retry policies and reconnect behavior remain follow-up work.
 
 ## Phase 3 — Local API
 

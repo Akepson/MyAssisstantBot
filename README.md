@@ -22,7 +22,7 @@ The repository currently includes:
 
 - a Python package under `src/myassistant`;
 - validated settings loaded from environment variables;
-- a provider-neutral streaming conversation use case and explicit in-memory turn lifecycle;
+- a provider-neutral streaming conversation use case with model-aware context budgeting and explicit in-memory turn lifecycle;
 - an asynchronous Ollama adapter and provider-neutral installed-model catalogue;
 - an interactive terminal chat command;
 - a FastAPI application with health, model-catalogue, and conversation endpoints, including listing, transcript retrieval, manual renaming, and opt-in SQLite history;
@@ -134,6 +134,8 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama endpoint |
 | `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Default installed Ollama model |
 | `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
+| `MYASSISTANT_MAX_CONTEXT_TOKENS` | `8192` | Maximum context window requested from Ollama, capped by model metadata |
+| `MYASSISTANT_RESERVED_OUTPUT_TOKENS` | `1024` | Tokens reserved for a generated answer |
 | `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |

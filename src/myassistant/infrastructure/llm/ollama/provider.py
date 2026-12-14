@@ -1,7 +1,8 @@
 """Asynchronous Ollama adapter for the provider-neutral application port."""
 
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+import re
+from collections.abc import AsyncIterator, Mapping, Sequence
 from typing import Any
 
 from ollama import AsyncClient, ResponseError
@@ -18,6 +19,46 @@ class OllamaProvider:
 
     def __init__(self, host: str, client: AsyncClient | None = None) -> None:
         self._client = client or AsyncClient(host=host)
+        self._context_window_cache: dict[str, int] = {}
+
+    async def get_context_window_tokens(self, model: str) -> int | None:
+        """Read a model's configured or architecture context length from Ollama."""
+        cached = self._context_window_cache.get(model)
+        if cached is not None:
+            return cached
+
+        try:
+            response = await self._client.show(model)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            # Metadata is advisory; the application has a conservative fallback.
+            return None
+
+        parameters = getattr(response, "parameters", None)
+        if isinstance(parameters, str):
+            match = re.search(r"(?im)^\s*num_ctx\s+(\d+)\s*$", parameters)
+            if match is not None:
+                context_length = int(match.group(1))
+                if context_length > 0:
+                    self._context_window_cache[model] = context_length
+                    return context_length
+
+        model_info = getattr(response, "modelinfo", None)
+        if model_info is None:
+            model_info = getattr(response, "model_info", None)
+        if isinstance(model_info, Mapping):
+            for key, value in model_info.items():
+                if (
+                    isinstance(key, str)
+                    and (key == "context_length" or key.endswith(".context_length"))
+                    and isinstance(value, int)
+                    and not isinstance(value, bool)
+                    and value > 0
+                ):
+                    self._context_window_cache[model] = value
+                    return value
+        return None
 
     async def list_models(self) -> tuple[AvailableModel, ...]:
         """Discover models installed in the configured Ollama instance."""
@@ -63,6 +104,8 @@ class OllamaProvider:
         *,
         model: str,
         messages: Sequence[ChatMessage],
+        context_window_tokens: int | None = None,
+        max_output_tokens: int | None = None,
     ) -> AsyncIterator[ProviderChunk]:
         """Stream text fragments from Ollama without leaking SDK objects."""
         payload: list[dict[str, Any]] = [
@@ -71,11 +114,24 @@ class OllamaProvider:
 
         stream: AsyncIterator[Any] | None = None
         try:
-            stream = await self._client.chat(
-                model=model,
-                messages=payload,
-                stream=True,
-            )
+            options: dict[str, int] = {}
+            if context_window_tokens is not None:
+                options["num_ctx"] = context_window_tokens
+            if max_output_tokens is not None:
+                options["num_predict"] = max_output_tokens
+            if options:
+                stream = await self._client.chat(
+                    model=model,
+                    messages=payload,
+                    stream=True,
+                    options=options,
+                )
+            else:
+                stream = await self._client.chat(
+                    model=model,
+                    messages=payload,
+                    stream=True,
+                )
             async for response in stream:
                 content = response.message.content or ""
                 if content:

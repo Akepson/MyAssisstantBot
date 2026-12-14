@@ -5,7 +5,10 @@ import logging
 from collections.abc import AsyncGenerator, Sequence
 
 from myassistant.application.async_iterators import close_async_iterator
-from myassistant.application.conversations.context import select_context
+from myassistant.application.conversations.context import (
+    ContextBudgetExceeded,
+    select_context,
+)
 from myassistant.application.conversations.events import (
     AssistantStreamEvent,
     StreamCompleted,
@@ -15,9 +18,13 @@ from myassistant.application.conversations.events import (
 )
 from myassistant.application.ports.errors import LLMProviderError
 from myassistant.application.ports.llm_provider import LLMProvider
+from myassistant.application.ports.model_context import ModelContextProvider
 from myassistant.domain.conversations.message import ChatMessage
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_FALLBACK_CONTEXT_TOKENS = 4_096
+MODEL_CONTEXT_LOOKUP_TIMEOUT_SECONDS = 5.0
 
 
 class StreamAssistantReply:
@@ -27,16 +34,55 @@ class StreamAssistantReply:
         self,
         provider: LLMProvider,
         *,
+        model_context_provider: ModelContextProvider | None = None,
         max_context_messages: int = 40,
+        max_context_tokens: int = 8_192,
+        reserved_output_tokens: int = 1_024,
         request_timeout_seconds: float = 180.0,
     ) -> None:
         if max_context_messages < 2:
             raise ValueError("max_context_messages must be at least 2.")
+        if max_context_tokens < 512:
+            raise ValueError("max_context_tokens must be at least 512.")
+        if reserved_output_tokens < 1:
+            raise ValueError("reserved_output_tokens must be greater than 0.")
         if request_timeout_seconds <= 0:
             raise ValueError("request_timeout_seconds must be greater than 0.")
         self._provider = provider
+        self._model_context_provider = model_context_provider
         self._max_context_messages = max_context_messages
+        self._max_context_tokens = max_context_tokens
+        self._reserved_output_tokens = reserved_output_tokens
         self._request_timeout_seconds = request_timeout_seconds
+
+    async def _resolve_context_window(self, model: str) -> int | None:
+        """Resolve a bounded context window; use a conservative fallback on lookup failure."""
+        if self._model_context_provider is None:
+            return None
+
+        try:
+            async with asyncio.timeout(
+                min(self._request_timeout_seconds, MODEL_CONTEXT_LOOKUP_TIMEOUT_SECONDS)
+            ):
+                discovered = await self._model_context_provider.get_context_window_tokens(model)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "Model context lookup failed; using fallback (model=%s, error_type=%s)",
+                model,
+                type(exc).__name__,
+            )
+            discovered = None
+
+        if (
+            discovered is None
+            or isinstance(discovered, bool)
+            or discovered < 1
+        ):
+            discovered = DEFAULT_FALLBACK_CONTEXT_TOKENS
+
+        return min(discovered, self._max_context_tokens)
 
     async def execute(
         self,
@@ -53,18 +99,50 @@ class StreamAssistantReply:
         if not selected_model:
             raise ValueError("A model name is required.")
 
-        context = select_context(
-            messages,
-            max_messages=self._max_context_messages,
-        )
-
         yield StreamStarted(model=selected_model)
-        response_parts: list[str] = []
 
-        provider_stream = self._provider.stream_chat(
-            model=selected_model,
-            messages=context,
-        )
+        context_window_tokens = await self._resolve_context_window(selected_model)
+        max_output_tokens: int | None = None
+        try:
+            if context_window_tokens is None:
+                context = select_context(
+                    messages,
+                    max_messages=self._max_context_messages,
+                )
+            else:
+                max_output_tokens = min(
+                    self._reserved_output_tokens,
+                    max(1, context_window_tokens // 4),
+                )
+                context = select_context(
+                    messages,
+                    max_messages=self._max_context_messages,
+                    max_tokens=context_window_tokens - max_output_tokens,
+                )
+        except ContextBudgetExceeded:
+            yield StreamFailed(
+                code="context_budget_exceeded",
+                message=(
+                    "This message is too long for the selected model's context window. "
+                    "Shorten it or choose a model with a larger context window."
+                ),
+            )
+            return
+
+        if context_window_tokens is None:
+            provider_stream = self._provider.stream_chat(
+                model=selected_model,
+                messages=context,
+            )
+        else:
+            provider_stream = self._provider.stream_chat(
+                model=selected_model,
+                messages=context,
+                context_window_tokens=context_window_tokens,
+                max_output_tokens=max_output_tokens,
+            )
+
+        response_parts: list[str] = []
         try:
             async with asyncio.timeout(self._request_timeout_seconds):
                 async for chunk in provider_stream:

@@ -18,6 +18,8 @@ def test_privacy_friendly_defaults() -> None:
     assert settings.api_token is None
     assert settings.max_request_body_bytes == 262_144
     assert settings.max_concurrent_generations == 2
+    assert settings.max_context_tokens == 8_192
+    assert settings.reserved_output_tokens == 1_024
 
 
 def test_ollama_host_is_normalized() -> None:
@@ -102,3 +104,22 @@ def test_api_token_requires_at_least_32_bytes() -> None:
 def test_api_token_rejects_whitespace() -> None:
     with pytest.raises(ValidationError, match="api_token"):
         Settings(_env_file=None, api_token="a" * 31 + " ")
+
+
+def test_token_context_budget_can_be_configured() -> None:
+    settings = Settings(
+        _env_file=None,
+        max_context_tokens=16_384,
+        reserved_output_tokens=2_048,
+    )
+
+    assert settings.max_context_tokens == 16_384
+    assert settings.reserved_output_tokens == 2_048
+
+
+def test_token_context_budget_rejects_unreasonable_values() -> None:
+    with pytest.raises(ValidationError, match="max_context_tokens"):
+        Settings(_env_file=None, max_context_tokens=128)
+
+    with pytest.raises(ValidationError, match="reserved_output_tokens"):
+        Settings(_env_file=None, reserved_output_tokens=32)

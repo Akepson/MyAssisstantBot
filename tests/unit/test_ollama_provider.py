@@ -30,6 +30,12 @@ class FakeListResponse:
     models: tuple[FakeInstalledModel, ...]
 
 
+@dataclass(frozen=True)
+class FakeShowResponse:
+    parameters: str | None = None
+    modelinfo: Mapping[str, Any] | None = None
+
+
 class FakeOllamaClient:
     """Mimic the small part of AsyncClient used by the adapter."""
 
@@ -38,17 +44,25 @@ class FakeOllamaClient:
         content: tuple[str, ...] = (),
         error: Exception | None = None,
         models: tuple[FakeInstalledModel, ...] = (),
+        show_response: FakeShowResponse | None = None,
     ) -> None:
         self.content = content
         self.error = error
         self.models = models
+        self.show_response = show_response or FakeShowResponse()
         self.request_model: str | None = None
         self.request_messages: list[Mapping[str, Any]] = []
+        self.request_options: Mapping[str, Any] | None = None
 
     async def list(self) -> FakeListResponse:
         if self.error is not None:
             raise self.error
         return FakeListResponse(models=self.models)
+
+    async def show(self, model: str) -> FakeShowResponse:
+        if self.error is not None:
+            raise self.error
+        return self.show_response
 
     async def chat(
         self,
@@ -56,9 +70,11 @@ class FakeOllamaClient:
         model: str,
         messages: Sequence[Mapping[str, Any]],
         stream: bool,
+        options: Mapping[str, Any] | None = None,
     ) -> AsyncIterator[Any]:
         self.request_model = model
         self.request_messages = messages
+        self.request_options = options
         if self.error is not None:
             raise self.error
 
@@ -211,9 +227,11 @@ class ClosableFakeOllamaClient(FakeOllamaClient):
         model: str,
         messages: Sequence[Mapping[str, Any]],
         stream: bool,
+        options: Mapping[str, Any] | None = None,
     ) -> AsyncIterator[Any]:
         self.request_model = model
         self.request_messages = messages
+        self.request_options = options
 
         async def chunks() -> AsyncIterator[Any]:
             try:
@@ -248,3 +266,62 @@ def test_closing_ollama_provider_stream_closes_sdk_stream() -> None:
     asyncio.run(run())
 
     assert fake_client.stream_closed
+
+
+def test_context_window_prefers_configured_num_ctx_parameter() -> None:
+    fake_client = FakeOllamaClient(
+        show_response=FakeShowResponse(
+            parameters="num_ctx 4096\ntemperature 0.8",
+            modelinfo={"llama.context_length": 131_072},
+        )
+    )
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    assert asyncio.run(provider.get_context_window_tokens("llama3.2")) == 4096
+
+
+def test_context_window_uses_model_architecture_metadata_when_not_configured() -> None:
+    fake_client = FakeOllamaClient(
+        show_response=FakeShowResponse(modelinfo={"llama.context_length": 131_072})
+    )
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    assert asyncio.run(provider.get_context_window_tokens("llama3.2")) == 131_072
+
+
+def test_context_window_metadata_failure_returns_none() -> None:
+    fake_client = FakeOllamaClient(error=RuntimeError("private connection detail"))
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    assert asyncio.run(provider.get_context_window_tokens("llama3.2")) is None
+
+
+def test_stream_chat_passes_context_and_output_limits_to_ollama() -> None:
+    fake_client = FakeOllamaClient(content=("Answer",))
+    provider = OllamaProvider(
+        host="http://127.0.0.1:11434",
+        client=cast(AsyncClient, fake_client),
+    )
+
+    async def run() -> list[str]:
+        return [
+            chunk.content
+            async for chunk in provider.stream_chat(
+                model="llama3.2",
+                messages=[ChatMessage(role=MessageRole.USER, content="Hello")],
+                context_window_tokens=8192,
+                max_output_tokens=1024,
+            )
+        ]
+
+    assert asyncio.run(run()) == ["Answer"]
+    assert fake_client.request_options == {"num_ctx": 8192, "num_predict": 1024}

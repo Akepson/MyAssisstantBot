@@ -2,7 +2,12 @@
 
 import pytest
 
-from myassistant.application.conversations.context import select_context
+from myassistant.application.conversations.context import (
+    ContextBudgetExceeded,
+    estimate_context_tokens,
+    estimate_message_tokens,
+    select_context,
+)
 from myassistant.domain.conversations.message import ChatMessage, MessageRole
 
 
@@ -57,3 +62,46 @@ def test_context_requires_a_minimum_window_size() -> None:
 def test_chat_message_rejects_empty_content() -> None:
     with pytest.raises(ValueError, match="cannot be empty"):
         ChatMessage(role=MessageRole.USER, content="  ")
+
+
+def test_message_token_estimate_accounts_for_utf8_and_framing() -> None:
+    message_value = message(MessageRole.USER, "é🙂")
+
+    assert estimate_message_tokens(message_value) == 10
+    assert estimate_context_tokens((message_value,)) == 10
+
+
+def test_token_budget_preserves_system_and_latest_user_and_trims_old_history() -> None:
+    system = message(MessageRole.SYSTEM, "Be helpful.")
+    old_user = message(MessageRole.USER, "x" * 900)
+    recent_assistant = message(MessageRole.ASSISTANT, "y" * 900)
+    latest = message(MessageRole.USER, "z" * 30)
+    messages = (system, old_user, recent_assistant, latest)
+
+    context = select_context(messages, max_messages=10, max_tokens=384)
+
+    assert context == (system, recent_assistant, latest)
+    assert estimate_context_tokens(context) <= 384
+
+
+def test_token_budget_preserves_latest_user_without_a_system_message() -> None:
+    old = message(MessageRole.ASSISTANT, "old " * 300)
+    latest = message(MessageRole.USER, "continue")
+    context = select_context((old, latest), max_messages=10, max_tokens=40)
+
+    assert context == (latest,)
+
+
+def test_token_budget_fails_when_required_messages_do_not_fit() -> None:
+    messages = (
+        message(MessageRole.SYSTEM, "s" * 600),
+        message(MessageRole.USER, "u" * 600),
+    )
+
+    with pytest.raises(ContextBudgetExceeded, match="exceed the token budget"):
+        select_context(messages, max_messages=10, max_tokens=384)
+
+
+def test_token_budget_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="max_tokens"):
+        select_context([message(MessageRole.USER, "Hello")], max_messages=2, max_tokens=0)

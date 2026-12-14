@@ -96,6 +96,8 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_OLLAMA_HOST` | `http://127.0.0.1:11434` | Local Ollama endpoint |
 | `MYASSISTANT_DEFAULT_MODEL` | `llama3.2` | Default installed Ollama model |
 | `MYASSISTANT_MAX_CONTEXT_MESSAGES` | `40` | Maximum number of messages sent to the model for one turn |
+| `MYASSISTANT_MAX_CONTEXT_TOKENS` | `8192` | Maximum context window Akepson requests from Ollama, capped further by model metadata |
+| `MYASSISTANT_RESERVED_OUTPUT_TOKENS` | `1024` | Maximum tokens reserved for the model's response (also limited to one quarter of the context window) |
 | `MYASSISTANT_REQUEST_TIMEOUT_SECONDS` | `180` | Maximum duration of one model response |
 | `MYASSISTANT_MAX_REQUEST_BODY_BYTES` | `262144` | Maximum HTTP request body size (256 KiB) |
 | `MYASSISTANT_MAX_CONCURRENT_GENERATIONS` | `2` | Maximum number of model generations running at once |
@@ -103,7 +105,7 @@ Settings use the `MYASSISTANT_` environment-variable prefix. Copy `.env.example`
 | `MYASSISTANT_PERSISTENCE_MODE` | `ephemeral` | `ephemeral` or explicit opt-in `local` history |
 | `MYASSISTANT_DATABASE_PATH` | `~/.myassistant/history.sqlite3` | SQLite file used only in local mode |
 
-The context setting is a message-count limit, not a token counter. The engine keeps the first system instruction and the most recent messages within this bound. A provider-aware token budget will be considered separately. The request timeout bounds the full streaming turn; timed-out requests return a readable error and are not added to the active chat history.
+Context selection keeps the first system instruction and latest user message, then trims the oldest history against both the message-count and estimated-token budgets. Ollama model metadata supplies the context window where available; Akepson caps it at 8192 tokens by default and reserves output room. The estimator uses UTF-8 size and message framing rather than a model tokenizer, so it is approximate. When metadata is unavailable, a conservative 4096-token window is used. The request timeout bounds the full streaming turn; timed-out requests return a readable error and are not added to the active chat history.
 
 The default `ephemeral` mode does not create a database or write conversation content to disk. To opt in to local history, set `MYASSISTANT_PERSISTENCE_MODE=local` in your ignored `.env` file. The API applies the packaged Alembic migrations during initialization and stores completed browser conversations in SQLite. The default database path is `~/.myassistant/history.sqlite3`; override it with `MYASSISTANT_DATABASE_PATH` when needed. Switching back to ephemeral mode stops loading and writing history but does not erase the existing file. SQLite is not encrypted by this application; use OS-level disk encryption and keep database files out of Git. Export and full-history purge controls are not implemented yet.
 

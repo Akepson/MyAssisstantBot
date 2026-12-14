@@ -22,6 +22,8 @@ class LLMProvider(Protocol):
         *,
         model: str,
         messages: Sequence[ChatMessage],
+        context_window_tokens: int | None = None,
+        max_output_tokens: int | None = None,
     ) -> AsyncIterator[ProviderChunk]:
-        """Stream a model response without exposing provider-specific types."""
+        """Stream a reply with optional input-window and output-token limits."""
         ...

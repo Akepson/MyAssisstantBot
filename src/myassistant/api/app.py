@@ -26,6 +26,7 @@ from myassistant.api.security import (
 from myassistant.application.conversations.session_service import ConversationSessionService
 from myassistant.application.ports.llm_provider import LLMProvider
 from myassistant.application.ports.model_catalog import ModelCatalogProvider
+from myassistant.application.ports.model_context import ModelContextProvider
 from myassistant.config.persistence_preferences import PersistencePreferencesStore
 from myassistant.config.settings import Settings, get_settings
 from myassistant.infrastructure.llm.ollama.provider import OllamaProvider
@@ -44,6 +45,7 @@ def create_app(
     *,
     model_catalog_provider: ModelCatalogProvider | None = None,
     llm_provider: LLMProvider | None = None,
+    model_context_provider: ModelContextProvider | None = None,
     settings: Settings | None = None,
 ) -> FastAPI:
     """Build the API app from validated settings and provider adapters.
@@ -98,12 +100,18 @@ def create_app(
         model_catalog_provider if model_catalog_provider is not None else ollama_provider
     )
     chat_provider = llm_provider if llm_provider is not None else ollama_provider
+    context_provider = model_context_provider
+    if context_provider is None and llm_provider is None:
+        context_provider = ollama_provider
     try:
         conversation_service = ConversationSessionService(
             model_catalog=catalog_provider,
             llm_provider=chat_provider,
             default_model=active_settings.default_model,
+            model_context_provider=context_provider,
             max_context_messages=active_settings.max_context_messages,
+            max_context_tokens=active_settings.max_context_tokens,
+            reserved_output_tokens=active_settings.reserved_output_tokens,
             request_timeout_seconds=active_settings.request_timeout_seconds,
             max_concurrent_generations=active_settings.max_concurrent_generations,
             repository=repository,
