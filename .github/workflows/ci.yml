@@ -34,6 +34,9 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+      - name: Test frontend stream protocol
+        working-directory: frontend
+        run: npm test
   quality:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest

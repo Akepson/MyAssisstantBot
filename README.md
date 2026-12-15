@@ -6,7 +6,7 @@ Akepson is an early stage project to build a capable personal assistant around l
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The React + TypeScript workspace now checks the local API and lists installed models after token authentication; conversation workflows and the Tauri desktop app remain in development.
+> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The React + TypeScript workspace checks the local API, lists installed models, loads and navigates conversations, streams SSE responses, and supports cancellation. Settings and Tauri desktop integration remain in development.
 
 ## What we are building
 

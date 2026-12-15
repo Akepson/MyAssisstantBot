@@ -84,6 +84,11 @@ uv run ruff format --check src tests
 
 # Check backend types
 uv run mypy
+
+# Run the React frontend checks (from frontend/)
+npm ci
+npm run build
+npm test
 ```
 
 ## React frontend workspace
@@ -94,7 +99,7 @@ The `frontend/` directory contains the initial React + TypeScript workspace used
     npm ci
     npm run dev
 
-The Vite development server listens on `127.0.0.1:5173`. Start the Python API in a second terminal from the repository root with `uv run myassistant serve`; Vite proxies `/health` and `/api` to `http://127.0.0.1:8000`. The React shell checks API health and lists installed local models after the user enters the bearer token shown in the server terminal. Run `npm run build` for the production type check and static bundle. The build output is written to `frontend/dist/`. Vite uses relative asset paths so the static bundle can later be hosted by a Tauri desktop shell without assuming a root URL. The preview server also binds to loopback. Node.js 22.12+ and npm 10+ are required.
+The Vite development server listens on `127.0.0.1:5173`. Start the Python API in a second terminal from the repository root with `uv run myassistant serve`; Vite proxies `/health` and `/api` to `http://127.0.0.1:8000`. The React shell checks API health, lists installed local models, and loads the process-local conversation list after the user enters the bearer token shown in the server terminal. It creates a conversation on first send, opens existing transcripts, renders named SSE retry/delta/terminal events, and supports cancellation. If a stream ends without a terminal event, the original message returns to the composer for deliberate resubmission; the client never automatically replays the POST. Run `npm run build` for the production type check and static bundle, and `npm test` for the SSE protocol parser tests. The build output is written to `frontend/dist/`. Vite uses relative asset paths so the static bundle can later be hosted by a Tauri desktop shell without assuming a root URL. The preview server also binds to loopback. Node.js 22.12+ and npm 10+ are required.
 
 ## Configuration
 

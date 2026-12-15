@@ -87,6 +87,8 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 
 - [x] Establish the React + TypeScript workspace, commit the npm lockfile, and add its production build to CI.
 - [x] Connect the React shell to API health and the authenticated local model catalogue, keeping the bearer token in memory only.
+- [x] Add a conversation sidebar, transcript navigation, SSE response streaming, backend retry status, and explicit request cancellation.
+- [ ] Add local-history and memory settings, conversation export/rename, and parity with the existing browser client.
 - [ ] Build the shared React and TypeScript interface.
 - [ ] Integrate the Tauri 2 desktop shell.
 - [ ] Manage the lifecycle of the local Python backend.
@@ -94,7 +96,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Provide redacted diagnostics and graceful shutdown.
 - [ ] Package and test on the first supported desktop operating system.
 
-**Current result:** the React + TypeScript workspace is scaffolded with Vite, an initial reusable application shell, a committed npm lockfile, and a production build check in CI. The existing FastAPI browser client remains unchanged. The new interface currently checks API health and reads the installed-model catalogue through the authenticated API; conversation workflows, Tauri integration, backend process management, desktop settings, and packaging remain future work.
+**Current result:** the React + TypeScript workspace is scaffolded with Vite, an initial reusable application shell, a committed npm lockfile, and a production build check in CI. The existing FastAPI browser client remains unchanged. The new interface checks API health, reads installed models, lists and opens process-local conversations, creates a conversation on first send, renders streamed SSE responses and retry status, and supports explicit request cancellation. An interrupted stream restores its draft for deliberate resubmission rather than replaying automatically. Local-history controls, memory management, conversation export/rename, Tauri integration, backend process management, desktop settings, and packaging remain future work.
 
 **Exit criteria:** a user can install and run the local desktop app, chat with a local model, and manage privacy settings.
 
@@ -108,7 +110,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Add settings views and richer conversation management.
 - [ ] Test browser-origin and authentication boundaries before supporting non-loopback access.
 
-**Current result:** a lightweight same-origin browser prototype is served directly by FastAPI and consumes the existing model and conversation contracts. It streams SSE deltas, can stop an in-flight request, and provides a temporary conversation sidebar with generated and manually editable titles, transcript navigation, and individual deletion. The API owns process-local session state; the browser keeps only its access token and current view in page memory. A shared component system, settings, and stronger deployment modes remain future work.
+**Current result:** a lightweight same-origin browser prototype is served directly by FastAPI and consumes the existing model and conversation contracts. It streams SSE deltas, can stop an in-flight request, and provides a temporary conversation sidebar with generated and manually editable titles, transcript navigation, and individual deletion. The API owns process-local session state; the browser keeps only its access token and current view in page memory. The React client is being built as the shared replacement in Phase 5, while the current prototype remains available.
 
 **Exit criteria:** the web client uses the same local assistant engine and does not introduce a second implementation of assistant behavior.
 
