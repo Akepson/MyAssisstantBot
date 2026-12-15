@@ -7,7 +7,8 @@ This guide covers the Python foundation, local interactive chat, API, and the fi
 - Python 3.12–3.15;
 - [uv](https://docs.astral.sh/uv/);
 - Git;
-- [Ollama](https://ollama.com/) for interactive chat and model discovery.
+- [Ollama](https://ollama.com/) for interactive chat and model discovery;
+- Node.js 22.12 or newer and npm 10 or newer (only when working on the React frontend).
 
 Ollama does not need to be running for the health endpoint, CLI status command, or automated tests. The model-list API endpoint does require Ollama.
 
@@ -84,6 +85,16 @@ uv run ruff format --check src tests
 # Check backend types
 uv run mypy
 ```
+
+## React frontend workspace
+
+The `frontend/` directory contains the initial React + TypeScript workspace used to build the shared web and desktop interface. It is intentionally separate from the Python package and does not replace the FastAPI-served browser client yet.
+
+    cd frontend
+    npm ci
+    npm run dev
+
+The Vite development server listens on `127.0.0.1:5173`. Run `npm run build` for the production type check and static bundle. The build output is written to `frontend/dist/`. Vite uses relative asset paths so the static bundle can later be hosted by a Tauri desktop shell without assuming a root URL. The preview server also binds to loopback. Node.js 22.12+ and npm 10+ are required.
 
 ## Configuration
 

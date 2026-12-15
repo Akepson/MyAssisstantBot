@@ -6,7 +6,7 @@ Akepson is an early stage project to build a capable personal assistant around l
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The full desktop application and shared React interface remain planned.
+> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The React + TypeScript workspace is scaffolded with a production build check; the connected shared interface and Tauri desktop app are still in development.
 
 ## What we are building
 
@@ -28,6 +28,7 @@ The repository currently includes:
 - a FastAPI application with health, model-catalogue, and conversation endpoints, including listing, transcript retrieval, manual renaming, and opt-in SQLite history;
 - normalized Server-Sent Events for streamed assistant replies;
 - a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, conversation navigation, generated and manually editable titles, and individual deletion;
+- an initial React + TypeScript frontend workspace built with Vite, ready for shared web and desktop UI work;
 - an explicitly user-approved long-term memory panel with separate SQLite storage, inspection, editing, export, and deletion;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
@@ -88,6 +89,16 @@ uv run ruff check src tests
 uv run ruff format --check src tests
 uv run mypy
 ```
+
+### Start the React frontend workspace
+
+The new frontend workspace is an early UI scaffold. It does not replace the FastAPI-served browser client yet and is not connected to the API at this stage.
+
+    cd frontend
+    npm ci
+    npm run dev
+
+Vite serves the development scaffold at `http://127.0.0.1:5173/`. Create the static production bundle with `npm run build`; generated files are written to `frontend/dist/`. Node.js 22.12 or newer and npm 10 or newer are required for frontend work. The development and preview servers bind to loopback only.
 
 ### Start the local API
 

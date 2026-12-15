@@ -18,6 +18,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Generate the initial npm lockfile
+        working-directory: frontend
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      # Temporary export to commit the exact npm-resolved dependency graph.
+      - name: Export initial lockfile
+        working-directory: frontend
+        shell: bash
+        run: |
+          echo "FRONTEND_PACKAGE_LOCK_BASE64_BEGIN"
+          base64 package-lock.json
+          echo "FRONTEND_PACKAGE_LOCK_BASE64_END"
+
   quality:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest
