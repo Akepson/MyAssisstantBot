@@ -64,6 +64,48 @@ def test_status_command_is_human_readable() -> None:
     assert "does not write conversation content to disk" in result.stdout
 
 
+def test_serve_command_binds_to_loopback(monkeypatch: MonkeyPatch) -> None:
+    configure_cli(monkeypatch)
+    calls: list[tuple[str, dict[str, object]]] = []
+
+    def fake_run(target: str, **kwargs: object) -> None:
+        calls.append((target, kwargs))
+
+    monkeypatch.setattr(cli_module.uvicorn, "run", fake_run)
+
+    result = runner.invoke(cli_module.app, ["serve", "--port", "8765", "--reload"])
+
+    assert result.exit_code == 0
+    assert "http://127.0.0.1:8765" in result.stdout
+    assert calls == [
+        (
+            "myassistant.api.app:app",
+            {
+                "host": "127.0.0.1",
+                "port": 8765,
+                "reload": True,
+                "log_level": "info",
+            },
+        )
+    ]
+
+
+def test_serve_help_does_not_expose_a_host_override() -> None:
+    result = runner.invoke(cli_module.app, ["serve", "--help"])
+
+    assert result.exit_code == 0
+    assert "--port" in result.stdout
+    assert "--reload" in result.stdout
+    assert "--host" not in result.stdout
+
+
+def test_serve_rejects_invalid_ports() -> None:
+    result = runner.invoke(cli_module.app, ["serve", "--port", "0"])
+
+    assert result.exit_code == 2
+    assert "Port must be between 1 and 65535" in result.output
+
+
 def test_models_command_lists_installed_models_and_marks_default(
     monkeypatch: MonkeyPatch,
 ) -> None:

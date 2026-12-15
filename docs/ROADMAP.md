@@ -57,14 +57,14 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Bound simultaneous model generations with a configurable in-process limit.
 - [x] Require a bearer token for all versioned API routes, with an ephemeral startup token by default.
 - [x] List temporary conversations and retrieve their completed message history.
-- [ ] Keep the local server bound to loopback by default.
+- [x] Keep the local server bound to loopback by default through the supported CLI launch command.
 - [x] Add API contract tests for model selection, session lifecycle, context retention, failures, and interrupted turns.
 - [x] Serve an initial same-origin browser chat client from FastAPI without introducing a separate frontend build service.
 - [x] Verify cancellation at the ASGI transport boundary and confirm provider-stream cleanup.
 
 **Exit criteria:** a documented API can serve multiple interfaces without exposing the local service to the network by default.
 
-**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. The browser client exercises the model catalogue, ephemeral conversation creation, authenticated conversation listing, transcript retrieval, generated and manually editable titles, individual session deletion, SSE rendering, and fetch cancellation. The sidebar can reopen existing sessions; starting a new discussion preserves previous sessions. Host allow-listing, same-origin checks, request-body limits, bearer authentication, and bounded concurrent model generations are implemented with safe defaults. A transport-disconnect test confirms provider-stream closure and cancelled-turn cleanup. Keep the API on loopback.
+**Current result:** model discovery and ephemeral conversation endpoints are implemented under `/api/v1`. Conversation messages stream as named SSE events, successful turns are retained only in process memory, and failed/cancelled turns are not committed. The browser client exercises the model catalogue, ephemeral conversation creation, authenticated conversation listing, transcript retrieval, generated and manually editable titles, individual session deletion, SSE rendering, and fetch cancellation. The sidebar can reopen existing sessions; starting a new discussion preserves previous sessions. Host allow-listing, same-origin checks, request-body limits, bearer authentication, and bounded concurrent model generations are implemented with safe defaults. A transport-disconnect test confirms provider-stream closure and cancelled-turn cleanup. The supported `myassistant serve` command binds Uvicorn to `127.0.0.1` and exposes no host override, keeping the documented launch path local-only.
 
 ## Phase 4 — Privacy and local data
 

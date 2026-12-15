@@ -69,7 +69,7 @@ uv run myassistant doctor
 uv run myassistant models
 
 # Run the API on this computer only
-uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
+uv run myassistant serve --reload --port 8000
 
 # Run the test suite
 uv run pytest
@@ -162,7 +162,7 @@ curl -X DELETE http://127.0.0.1:8000/api/v1/conversations/CONVERSATION_ID \
 
 Tests inject fake providers and do not download models or require Ollama. Stream cancellation is covered at the application-service and ASGI-disconnect levels. The ASGI test confirms that a disconnected response closes the provider iterator, marks the active turn as cancelled, and does not commit partial output. The browser Stop button has also been manually verified against the local Ollama model.
 
-The API example binds to loopback. The app accepts Host values for 127.0.0.1 and localhost, rejects other Host values, and rejects cross-origin POST, PUT, PATCH, and DELETE requests. Every `/api/v1` endpoint requires a bearer token, including requests from `curl` without an Origin header. `/health`, the root page, and static browser assets remain public so the client can show its login screen. Request bodies are capped at 256 KiB by default, including streamed bodies without a Content-Length header. At most two Ollama generations run at once by default; additional turns wait for a generation slot. Both limits are configurable through the settings above.
+The supported `myassistant serve` command always binds Uvicorn to `127.0.0.1` and has no host override. The app accepts Host values for 127.0.0.1 and localhost, rejects other Host values, and rejects cross-origin POST, PUT, PATCH, and DELETE requests. Every `/api/v1` endpoint requires a bearer token, including requests from `curl` without an Origin header. `/health`, the root page, and static browser assets remain public so the client can show its login screen. Request bodies are capped at 256 KiB by default, including streamed bodies without a Content-Length header. At most two Ollama generations run at once by default; additional turns wait for a generation slot. Both limits are configurable through the settings above.
 
 When `MYASSISTANT_API_TOKEN` is not set, the API generates a temporary token on each startup and prints it once in the server terminal. Paste it into the browser's **Connexion locale** field. The browser keeps the token only in the active page memory; refreshing the page requires entering it again. The token changes when the server restarts. For a stable local token, generate one with `openssl rand -hex 32` and add `MYASSISTANT_API_TOKEN=<token>` to `.env`. Never commit `.env` or paste the token into source code. For `curl`, export `MYASSISTANT_API_TOKEN` in the same shell and send `Authorization: Bearer $MYASSISTANT_API_TOKEN` with every `/api/v1` request. Keep the loopback bind and do not expose the API or browser client to a network at this stage.
 

@@ -92,10 +92,10 @@ uv run mypy
 ### Start the local API
 
 ```bash
-uv run uvicorn myassistant.api.app:app --reload --host 127.0.0.1 --port 8000
+uv run myassistant serve --reload --port 8000
 ```
 
-Open `http://127.0.0.1:8000/` for the browser chat client and paste the temporary bearer token shown in the server terminal. The health check at `http://127.0.0.1:8000/health` remains public. The API reference is at `http://127.0.0.1:8000/docs`; versioned API calls require the bearer token.
+The `serve` command always binds to `127.0.0.1` and does not provide a host override. Do not expose this API on a network; remote access is not supported at this stage. Open `http://127.0.0.1:8000/` for the browser chat client and paste the temporary bearer token shown in the server terminal. The health check at `http://127.0.0.1:8000/health` remains public. The API reference is at `http://127.0.0.1:8000/docs`; versioned API calls require the bearer token.
 
 For command-line requests from another terminal, copy the token printed by the server and export it in that shell (or use the same value configured in `.env`):
 

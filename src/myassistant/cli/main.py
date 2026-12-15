@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import Sequence
 
 import typer
+import uvicorn
 
 from myassistant import __version__
 from myassistant.application.conversations.events import (
@@ -34,6 +35,31 @@ app = typer.Typer(
 @app.callback()
 def cli() -> None:
     """Manage the local Akepson installation."""
+
+
+LOCAL_API_HOST = "127.0.0.1"
+
+
+@app.command()
+def serve(
+    port: int = typer.Option(8000, "--port", "-p", help="Local API port (default: 8000)."),
+    reload: bool = typer.Option(False, "--reload", help="Reload the API when source files change."),
+) -> None:
+    """Start the local API and browser client on loopback only."""
+    if not 1 <= port <= 65_535:
+        typer.echo("Port must be between 1 and 65535.", err=True)
+        raise typer.Exit(code=2)
+
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    typer.echo(f"Starting the local API at http://{LOCAL_API_HOST}:{port}")
+    uvicorn.run(
+        "myassistant.api.app:app",
+        host=LOCAL_API_HOST,
+        port=port,
+        reload=reload,
+        log_level=settings.log_level.lower(),
+    )
 
 
 def _model_key(name: str) -> str:
