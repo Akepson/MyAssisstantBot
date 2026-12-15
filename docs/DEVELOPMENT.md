@@ -94,7 +94,7 @@ The `frontend/` directory contains the initial React + TypeScript workspace used
     npm ci
     npm run dev
 
-The Vite development server listens on `127.0.0.1:5173`. Run `npm run build` for the production type check and static bundle. The build output is written to `frontend/dist/`. Vite uses relative asset paths so the static bundle can later be hosted by a Tauri desktop shell without assuming a root URL. The preview server also binds to loopback. Node.js 22.12+ and npm 10+ are required.
+The Vite development server listens on `127.0.0.1:5173`. Start the Python API in a second terminal from the repository root with `uv run myassistant serve`; Vite proxies `/health` and `/api` to `http://127.0.0.1:8000`. The React shell checks API health and lists installed local models after the user enters the bearer token shown in the server terminal. Run `npm run build` for the production type check and static bundle. The build output is written to `frontend/dist/`. Vite uses relative asset paths so the static bundle can later be hosted by a Tauri desktop shell without assuming a root URL. The preview server also binds to loopback. Node.js 22.12+ and npm 10+ are required.
 
 ## Configuration
 

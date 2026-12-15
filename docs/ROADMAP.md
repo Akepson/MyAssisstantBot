@@ -86,6 +86,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 ## Phase 5 — Desktop application
 
 - [x] Establish the React + TypeScript workspace, commit the npm lockfile, and add its production build to CI.
+- [x] Connect the React shell to API health and the authenticated local model catalogue, keeping the bearer token in memory only.
 - [ ] Build the shared React and TypeScript interface.
 - [ ] Integrate the Tauri 2 desktop shell.
 - [ ] Manage the lifecycle of the local Python backend.
@@ -93,7 +94,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Provide redacted diagnostics and graceful shutdown.
 - [ ] Package and test on the first supported desktop operating system.
 
-**Current result:** the React + TypeScript workspace is scaffolded with Vite, an initial reusable application shell, a committed npm lockfile, and a production build check in CI. The existing FastAPI browser client remains unchanged. The new interface is not yet connected to the API, and Tauri integration, backend process management, desktop settings, and packaging remain future work.
+**Current result:** the React + TypeScript workspace is scaffolded with Vite, an initial reusable application shell, a committed npm lockfile, and a production build check in CI. The existing FastAPI browser client remains unchanged. The new interface currently checks API health and reads the installed-model catalogue through the authenticated API; conversation workflows, Tauri integration, backend process management, desktop settings, and packaging remain future work.
 
 **Exit criteria:** a user can install and run the local desktop app, chat with a local model, and manage privacy settings.
 

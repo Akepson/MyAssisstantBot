@@ -1,5 +1,6 @@
 const navigationItems = [
-  { label: "Conversations", active: true },
+  { label: "Workspace", active: true },
+  { label: "Conversations", active: false },
   { label: "Memories", active: false },
   { label: "Settings", active: false },
 ];
@@ -7,7 +8,7 @@ const navigationItems = [
 export function AppSidebar() {
   return (
     <aside className="sidebar" aria-label="Main navigation">
-      <a className="brand" href="#conversations" aria-label="Akepson home">
+      <a className="brand" href="#workspace" aria-label="Akepson home">
         <span className="brand-mark" aria-hidden="true">A</span>
         <span className="brand-copy">
           <strong>Akepson</strong>

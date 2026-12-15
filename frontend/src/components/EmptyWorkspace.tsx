@@ -11,8 +11,8 @@ export function EmptyWorkspace() {
       <p className="eyebrow">A CLEAN START</p>
       <h2 id="welcome-title">Your workspace is taking shape.</h2>
       <p className="welcome-description">
-        This is the new shared interface foundation. The next step is connecting
-        it to Akepson&apos;s existing local API and streaming conversation flow.
+        The connection and local model catalogue are now wired to the existing API.
+        Conversation streaming, history controls, and settings are the next interface steps.
       </p>
       <div className="principle-grid">
         {foundationPrinciples.map((principle) => (
@@ -24,7 +24,7 @@ export function EmptyWorkspace() {
         ))}
       </div>
       <p className="integration-note">
-        The current FastAPI browser client remains available while this interface is developed.
+        The current FastAPI browser client remains available while the remaining workflows are migrated.
       </p>
     </section>
   );

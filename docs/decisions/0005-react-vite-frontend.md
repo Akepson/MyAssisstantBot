@@ -25,7 +25,7 @@ Use Vite as the frontend build and development tool.
 - Web and desktop can share frontend components and API client code.
 - A static production build can later be embedded in Tauri without a separate hosted frontend.
 - npm dependency updates must include a reviewed lockfile change.
-- The initial workspace is only a UI foundation; API integration, settings, Tauri lifecycle management, and packaging remain separate deliverables.
+- The initial workspace checks local API health and reads the authenticated model catalogue. Conversation workflows, settings, Tauri lifecycle management, and packaging remain separate deliverables.
 
 ## References
 
