@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from pytest import MonkeyPatch
+from typer.main import get_command
 from typer.testing import CliRunner
 
 import myassistant.cli.main as cli_module
@@ -90,13 +91,10 @@ def test_serve_command_binds_to_loopback(monkeypatch: MonkeyPatch) -> None:
     ]
 
 
-def test_serve_help_does_not_expose_a_host_override() -> None:
-    result = runner.invoke(cli_module.app, ["serve", "--help"])
+def test_serve_command_does_not_expose_a_host_override() -> None:
+    command = get_command(cli_module.app).commands["serve"]
 
-    assert result.exit_code == 0
-    assert "--port" in result.stdout
-    assert "--reload" in result.stdout
-    assert "--host" not in result.stdout
+    assert {parameter.name for parameter in command.params} == {"port", "reload"}
 
 
 def test_serve_rejects_invalid_ports() -> None:
