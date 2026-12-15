@@ -412,6 +412,7 @@ export function App() {
                   status={streamStatus}
                   error={streamError}
                   conversationTitle={currentConversation?.title ?? null}
+                  hasConversation={currentConversationId !== null}
                   onModelChange={setSelectedModel}
                   onDraftChange={setDraft}
                   onSubmit={(formEvent) => void sendMessage(formEvent)}

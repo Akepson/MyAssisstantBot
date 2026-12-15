@@ -11,6 +11,7 @@ interface ConversationViewProps {
   status: string | null;
   error: string | null;
   conversationTitle: string | null;
+  hasConversation: boolean;
   onModelChange: (model: string) => void;
   onDraftChange: (draft: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -26,6 +27,7 @@ export function ConversationView({
   status,
   error,
   conversationTitle,
+  hasConversation,
   onModelChange,
   onDraftChange,
   onSubmit,
@@ -43,7 +45,7 @@ export function ConversationView({
           <select
             value={selectedModel}
             onChange={(event) => onModelChange(event.currentTarget.value)}
-            disabled={busy || Boolean(conversationTitle) || models.length === 0}
+            disabled={busy || hasConversation || models.length === 0}
             aria-label="Select model"
           >
             {models.map((model) => (
