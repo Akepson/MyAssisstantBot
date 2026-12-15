@@ -101,9 +101,9 @@ function isConversationMessage(value: unknown): value is ConversationMessage {
 }
 
 function isConversationDetail(value: unknown): value is ConversationDetail {
-  return isConversationSummary(value)
-    && Array.isArray(value.messages)
-    && value.messages.every(isConversationMessage);
+  if (!isRecord(value) || !isConversationSummary(value)) return false;
+  const messages = (value as Record<string, unknown>).messages;
+  return Array.isArray(messages) && messages.every(isConversationMessage);
 }
 
 function isConversationsResponse(value: unknown): value is ConversationsResponse {
