@@ -58,6 +58,8 @@ export function App() {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isOpeningConversation, setIsOpeningConversation] = useState(false);
+  const [conversationModel, setConversationModel] = useState<string | null>(null);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [streamError, setStreamError] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -106,11 +108,13 @@ export function App() {
     setConnectionError(null);
     setConversations([]);
     setCurrentConversationId(null);
+    setConversationModel(null);
     setMessages([]);
     setDraft("");
     setStreamStatus(null);
     setStreamError(null);
     setIsSending(false);
+    setIsOpeningConversation(false);
   }
 
   async function connect(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -163,12 +167,14 @@ export function App() {
   }
 
   async function openConversation(conversationId: string): Promise<void> {
-    if (!apiToken || isSending || conversationId === currentConversationId) return;
+    if (!apiToken || isSending || isOpeningConversation || conversationId === currentConversationId) return;
+    setIsOpeningConversation(true);
     setStreamError(null);
     setStreamStatus(null);
     try {
       const detail = await getConversation(apiToken, conversationId);
       setCurrentConversationId(detail.id);
+      setConversationModel(detail.model);
       setMessages(detail.messages);
       setDraft("");
       const modelIsInstalled = models.some((model) => model.name === detail.model);
@@ -182,12 +188,15 @@ export function App() {
       } else {
         setStreamError(errorMessage(error));
       }
+    } finally {
+      setIsOpeningConversation(false);
     }
   }
 
   function startNewConversation(): void {
-    if (isSending) return;
+    if (isSending || isOpeningConversation) return;
     setCurrentConversationId(null);
+    setConversationModel(null);
     setMessages([]);
     setDraft("");
     setStreamStatus(null);
@@ -219,7 +228,7 @@ export function App() {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!apiToken || !draft.trim() || !selectedModel || isSending) return;
+    if (!apiToken || !draft.trim() || !selectedModel || isSending || isOpeningConversation) return;
 
     const content = draft.trim();
     setDraft("");
@@ -241,6 +250,7 @@ export function App() {
         const created = await createConversation(apiToken, selectedModel);
         conversationId = created.id;
         setCurrentConversationId(created.id);
+        setConversationModel(created.model);
       }
 
       setMessages((current) => [
@@ -398,7 +408,7 @@ export function App() {
                 <ConversationSidebar
                   conversations={conversations}
                   selectedId={currentConversationId}
-                  busy={isSending}
+                  busy={isSending || isOpeningConversation}
                   onNew={startNewConversation}
                   onOpen={(id) => void openConversation(id)}
                   onDelete={(conversation) => void removeConversation(conversation)}
@@ -408,10 +418,11 @@ export function App() {
                   models={models}
                   selectedModel={selectedModel}
                   draft={draft}
-                  busy={isSending}
+                  busy={isSending || isOpeningConversation}
                   status={streamStatus}
                   error={streamError}
                   conversationTitle={currentConversation?.title ?? null}
+                  conversationModel={conversationModel}
                   hasConversation={currentConversationId !== null}
                   onModelChange={setSelectedModel}
                   onDraftChange={setDraft}

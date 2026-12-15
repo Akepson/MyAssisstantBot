@@ -11,6 +11,7 @@ interface ConversationViewProps {
   status: string | null;
   error: string | null;
   conversationTitle: string | null;
+  conversationModel: string | null;
   hasConversation: boolean;
   onModelChange: (model: string) => void;
   onDraftChange: (draft: string) => void;
@@ -27,6 +28,7 @@ export function ConversationView({
   status,
   error,
   conversationTitle,
+  conversationModel,
   hasConversation,
   onModelChange,
   onDraftChange,
@@ -40,19 +42,26 @@ export function ConversationView({
           <p className="eyebrow">CURRENT CONVERSATION</p>
           <h2>{conversationTitle ?? "New conversation"}</h2>
         </div>
-        <label className="model-picker">
-          <span>Model</span>
-          <select
-            value={selectedModel}
-            onChange={(event) => onModelChange(event.currentTarget.value)}
-            disabled={busy || hasConversation || models.length === 0}
-            aria-label="Select model"
-          >
-            {models.map((model) => (
-              <option value={model.name} key={model.name}>{model.name}</option>
-            ))}
-          </select>
-        </label>
+        {hasConversation ? (
+          <div className="conversation-model-locked">
+            <span>Conversation model</span>
+            <strong>{conversationModel ?? "Loading…"}</strong>
+          </div>
+        ) : (
+          <label className="model-picker">
+            <span>Model for new conversation</span>
+            <select
+              value={selectedModel}
+              onChange={(event) => onModelChange(event.currentTarget.value)}
+              disabled={busy || models.length === 0}
+              aria-label="Select model"
+            >
+              {models.map((model) => (
+                <option value={model.name} key={model.name}>{model.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
       </header>
 
       <div className="message-list" aria-live="polite" aria-relevant="additions text">
