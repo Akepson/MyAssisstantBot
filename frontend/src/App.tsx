@@ -5,10 +5,13 @@ import {
   ApiError,
   createConversation,
   deleteConversation,
+  exportAllConversations,
+  exportConversation,
   getConversation,
   getHealth,
   listConversations,
   listModels,
+  renameConversation,
   streamMessage,
 } from "./api/client";
 import type {
@@ -22,9 +25,12 @@ import { ConnectionPanel } from "./components/ConnectionPanel";
 import { ConversationSidebar } from "./components/ConversationSidebar";
 import { ConversationView } from "./components/ConversationView";
 import { ModelCatalogue } from "./components/ModelCatalogue";
+import { SettingsPanel } from "./components/SettingsPanel";
+import { downloadJson } from "./utils/download";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
 
 type ApiStatus = "checking" | "available" | "unavailable";
+type WorkspaceView = "workspace" | "settings";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The request could not be completed.";
@@ -44,6 +50,7 @@ function updateLastAssistant(
 
 export function App() {
   const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
+  const [activeView, setActiveView] = useState<WorkspaceView>("workspace");
   const [apiVersion, setApiVersion] = useState<string | null>(null);
   const [tokenDraft, setTokenDraft] = useState("");
   const [apiToken, setApiToken] = useState<string | null>(null);
@@ -102,6 +109,7 @@ export function App() {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setApiToken(null);
+    setActiveView("workspace");
     setModels([]);
     setSelectedModel("");
     setModelError(null);
@@ -220,6 +228,78 @@ export function App() {
         setStreamError(errorMessage(error));
       }
     }
+  }
+
+  async function renameConversationTitle(conversation: ConversationSummary): Promise<void> {
+    if (!apiToken || isSending) return;
+    const proposed = window.prompt("Rename conversation (up to 80 characters):", conversation.title);
+    if (proposed === null) return;
+    const title = proposed.trim();
+    if (!title) {
+      setStreamError("A conversation title cannot be empty.");
+      return;
+    }
+    try {
+      const updated = await renameConversation(apiToken, conversation.id, title);
+      setConversations((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        forgetToken();
+        setConnectionError("The local API token was rejected. Enter the current token shown by the server.");
+      } else {
+        setStreamError(errorMessage(error));
+      }
+    }
+  }
+
+  async function exportOneConversation(conversation: ConversationSummary): Promise<void> {
+    if (!apiToken) return;
+    try {
+      const blob = await exportConversation(apiToken, conversation.id);
+      downloadJson(blob, "akepson-conversation-" + conversation.id + ".json");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        forgetToken();
+        setConnectionError("The local API token was rejected. Enter the current token shown by the server.");
+      } else {
+        setStreamError(errorMessage(error));
+      }
+    }
+  }
+
+  async function exportAllChatHistory(): Promise<void> {
+    if (!apiToken || conversations.length === 0) return;
+    try {
+      const blob = await exportAllConversations(apiToken);
+      downloadJson(blob, "akepson-conversations.json");
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        forgetToken();
+        setConnectionError("The local API token was rejected. Enter the current token shown by the server.");
+      } else {
+        setStreamError(errorMessage(error));
+      }
+    }
+  }
+
+  function handleSettingsUnauthorized(): void {
+    forgetToken();
+    setConnectionError("The local API token was rejected. Enter the current token shown by the server.");
+  }
+
+  async function refreshConversationListFromSettings(): Promise<void> {
+    if (!apiToken) return;
+    await refreshConversations(apiToken);
+  }
+
+  function handleLocalHistoryPurged(): void {
+    setConversations([]);
+    setCurrentConversationId(null);
+    setConversationModel(null);
+    setMessages([]);
+    setDraft("");
+    setStreamStatus(null);
+    setStreamError(null);
   }
 
   function cancelGeneration(): void {
@@ -364,9 +444,14 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <AppSidebar />
+      <AppSidebar
+        activeView={activeView}
+        authenticated={apiToken !== null}
+        onNavigate={setActiveView}
+      />
       <main className="workspace" id="workspace">
         <WorkspaceHeader
+          title={activeView === "settings" ? "Privacy & memory" : "Workspace"}
           connectionLabel={connectionLabel}
           connectionTone={connectionTone}
           apiVersion={apiVersion}
@@ -383,6 +468,14 @@ export function App() {
               onTokenChange={setTokenDraft}
               onSubmit={(formEvent) => void connect(formEvent)}
               onCheckApi={() => void checkApi()}
+            />
+          ) : activeView === "settings" ? (
+            <SettingsPanel
+              token={apiToken}
+              generationActive={isSending}
+              onUnauthorized={handleSettingsUnauthorized}
+              onConversationsChanged={() => void refreshConversationListFromSettings()}
+              onHistoryPurged={handleLocalHistoryPurged}
             />
           ) : (
             <>
@@ -411,6 +504,9 @@ export function App() {
                   busy={isSending || isOpeningConversation}
                   onNew={startNewConversation}
                   onOpen={(id) => void openConversation(id)}
+                  onRename={(conversation) => void renameConversationTitle(conversation)}
+                  onExport={(conversation) => void exportOneConversation(conversation)}
+                  onExportAll={() => void exportAllChatHistory()}
                   onDelete={(conversation) => void removeConversation(conversation)}
                 />
                 <ConversationView

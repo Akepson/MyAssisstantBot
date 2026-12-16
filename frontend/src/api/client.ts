@@ -47,6 +47,43 @@ interface CreatedConversation {
   created_at: string;
 }
 
+
+export type MemoryCategory = "preference" | "personal_context" | "project" | "other";
+
+export interface PersistenceSettings {
+  persistence_mode: "ephemeral" | "local";
+  configuration_source: "saved" | "environment" | "default";
+  change_requires_restart: false;
+  local_history_available: boolean;
+}
+
+export interface LocalHistoryDeletion {
+  persistence_mode: "ephemeral";
+  configuration_source: "saved";
+  conversations_deleted: number;
+  database_file_removed: boolean;
+}
+
+export interface MemoryItem {
+  id: string;
+  content: string;
+  category: MemoryCategory;
+  created_at: string;
+  updated_at: string;
+  consented_at: string;
+  provenance: "user_confirmed";
+}
+
+export interface MemoryList {
+  memories: MemoryItem[];
+  database_available: boolean;
+}
+
+export interface MemoryDeletion {
+  memories_deleted: number;
+  database_file_removed: boolean;
+}
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -117,6 +154,52 @@ function isCreatedConversation(value: unknown): value is CreatedConversation {
     && typeof value.id === "string"
     && typeof value.model === "string"
     && typeof value.created_at === "string";
+}
+
+
+function isPersistenceSettings(value: unknown): value is PersistenceSettings {
+  return isRecord(value)
+    && (value.persistence_mode === "ephemeral" || value.persistence_mode === "local")
+    && (value.configuration_source === "saved"
+      || value.configuration_source === "environment"
+      || value.configuration_source === "default")
+    && value.change_requires_restart === false
+    && typeof value.local_history_available === "boolean";
+}
+
+function isMemoryItem(value: unknown): value is MemoryItem {
+  return isRecord(value)
+    && typeof value.id === "string"
+    && typeof value.content === "string"
+    && (value.category === "preference"
+      || value.category === "personal_context"
+      || value.category === "project"
+      || value.category === "other")
+    && typeof value.created_at === "string"
+    && typeof value.updated_at === "string"
+    && typeof value.consented_at === "string"
+    && value.provenance === "user_confirmed";
+}
+
+function isMemoryList(value: unknown): value is MemoryList {
+  return isRecord(value)
+    && Array.isArray(value.memories)
+    && value.memories.every(isMemoryItem)
+    && typeof value.database_available === "boolean";
+}
+
+function isLocalHistoryDeletion(value: unknown): value is LocalHistoryDeletion {
+  return isRecord(value)
+    && value.persistence_mode === "ephemeral"
+    && value.configuration_source === "saved"
+    && typeof value.conversations_deleted === "number"
+    && typeof value.database_file_removed === "boolean";
+}
+
+function isMemoryDeletion(value: unknown): value is MemoryDeletion {
+  return isRecord(value)
+    && typeof value.memories_deleted === "number"
+    && typeof value.database_file_removed === "boolean";
 }
 
 async function responseError(response: Response): Promise<ApiError> {
@@ -270,4 +353,140 @@ export async function streamMessage(
   } finally {
     reader.releaseLock();
   }
+}
+
+
+export async function renameConversation(
+  token: string,
+  conversationId: string,
+  title: string,
+): Promise<ConversationSummary> {
+  const response = await fetch(
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        ...authenticatedHeaders(token),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title }),
+    },
+  );
+  return readJson(response, isConversationSummary, "renamed conversation");
+}
+
+async function readExport(response: Response): Promise<Blob> {
+  if (!response.ok) throw await responseError(response);
+  return response.blob();
+}
+
+export async function exportConversation(
+  token: string,
+  conversationId: string,
+): Promise<Blob> {
+  const response = await fetch(
+    `/api/v1/conversations/${encodeURIComponent(conversationId)}/export`,
+    { headers: authenticatedHeaders(token, "application/json") },
+  );
+  return readExport(response);
+}
+
+export async function exportAllConversations(token: string): Promise<Blob> {
+  const response = await fetch("/api/v1/conversations/export", {
+    headers: authenticatedHeaders(token, "application/json"),
+  });
+  return readExport(response);
+}
+
+export async function getPersistenceSettings(token: string): Promise<PersistenceSettings> {
+  const response = await fetch("/api/v1/settings", {
+    headers: authenticatedHeaders(token),
+  });
+  return readJson(response, isPersistenceSettings, "privacy settings");
+}
+
+export async function updatePersistenceMode(
+  token: string,
+  persistenceMode: "ephemeral" | "local",
+): Promise<PersistenceSettings> {
+  const response = await fetch("/api/v1/settings/persistence", {
+    method: "PUT",
+    headers: {
+      ...authenticatedHeaders(token),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ persistence_mode: persistenceMode }),
+  });
+  return readJson(response, isPersistenceSettings, "updated privacy settings");
+}
+
+export async function deleteLocalHistory(token: string): Promise<LocalHistoryDeletion> {
+  const response = await fetch("/api/v1/settings/persistence/history", {
+    method: "DELETE",
+    headers: authenticatedHeaders(token),
+  });
+  return readJson(response, isLocalHistoryDeletion, "local-history deletion");
+}
+
+export async function listMemories(token: string): Promise<MemoryList> {
+  const response = await fetch("/api/v1/memories", {
+    headers: authenticatedHeaders(token),
+  });
+  return readJson(response, isMemoryList, "memory list");
+}
+
+export async function createMemory(
+  token: string,
+  content: string,
+  category: MemoryCategory,
+): Promise<MemoryItem> {
+  const response = await fetch("/api/v1/memories", {
+    method: "POST",
+    headers: {
+      ...authenticatedHeaders(token),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ content, category, consent_confirmed: true }),
+  });
+  return readJson(response, isMemoryItem, "created memory");
+}
+
+export async function updateMemory(
+  token: string,
+  memoryId: string,
+  content: string,
+  category: MemoryCategory,
+): Promise<MemoryItem> {
+  const response = await fetch(`/api/v1/memories/${encodeURIComponent(memoryId)}`, {
+    method: "PUT",
+    headers: {
+      ...authenticatedHeaders(token),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ content, category, consent_confirmed: true }),
+  });
+  return readJson(response, isMemoryItem, "updated memory");
+}
+
+export async function deleteMemory(token: string, memoryId: string): Promise<void> {
+  const response = await fetch(`/api/v1/memories/${encodeURIComponent(memoryId)}`, {
+    method: "DELETE",
+    headers: authenticatedHeaders(token),
+  });
+  if (!response.ok) throw await responseError(response);
+}
+
+export async function exportMemories(token: string): Promise<Blob> {
+  const response = await fetch("/api/v1/memories/export", {
+    headers: authenticatedHeaders(token, "application/json"),
+  });
+  return readExport(response);
+}
+
+export async function deleteAllMemories(token: string): Promise<MemoryDeletion> {
+  const response = await fetch("/api/v1/memories", {
+    method: "DELETE",
+    headers: authenticatedHeaders(token),
+  });
+  return readJson(response, isMemoryDeletion, "memory deletion");
 }

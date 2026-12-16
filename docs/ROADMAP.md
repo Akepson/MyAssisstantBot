@@ -88,7 +88,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [x] Establish the React + TypeScript workspace, commit the npm lockfile, and add its production build to CI.
 - [x] Connect the React shell to API health and the authenticated local model catalogue, keeping the bearer token in memory only.
 - [x] Add a conversation sidebar, transcript navigation, SSE response streaming, backend retry status, and explicit request cancellation.
-- [ ] Add local-history and memory settings, conversation export/rename, and parity with the existing browser client.
+- [x] Add local-history and memory settings, conversation export/rename, and parity with the existing browser client.
 - [ ] Build the shared React and TypeScript interface.
 - [ ] Integrate the Tauri 2 desktop shell.
 - [ ] Manage the lifecycle of the local Python backend.
@@ -96,7 +96,7 @@ For the time estimate, weekly cadence, and release boundaries, see [DELIVERY_PLA
 - [ ] Provide redacted diagnostics and graceful shutdown.
 - [ ] Package and test on the first supported desktop operating system.
 
-**Current result:** the React + TypeScript workspace is scaffolded with Vite, an initial reusable application shell, a committed npm lockfile, and a production build check in CI. The existing FastAPI browser client remains unchanged. The new interface checks API health, reads installed models, lists and opens process-local conversations, creates a conversation on first send, renders streamed SSE responses and retry status, and supports explicit request cancellation. An interrupted stream restores its draft for deliberate resubmission rather than replaying automatically. Local-history controls, memory management, conversation export/rename, Tauri integration, backend process management, desktop settings, and packaging remain future work.
+**Current result:** the React + TypeScript workspace is scaffolded with Vite, a reusable application shell, a committed npm lockfile, and a production build check in CI. The existing FastAPI browser client remains unchanged. The React interface checks API health, reads installed models, lists and opens conversations, creates a conversation on first send, renders streamed SSE responses and retry status, and supports explicit cancellation. It now also supports conversation rename and individual/all JSON export, live switching between ephemeral and SQLite-backed history, confirmed deletion of the local history database, and a separate long-term-memory manager with explicit consent, visible provenance, editing, export, and individual/full deletion. The token remains in page memory only. An interrupted stream restores its draft for deliberate resubmission rather than replaying automatically. Tauri integration, Python backend lifecycle management, desktop diagnostics, graceful shutdown, and packaging remain future work.
 
 **Exit criteria:** a user can install and run the local desktop app, chat with a local model, and manage privacy settings.
 

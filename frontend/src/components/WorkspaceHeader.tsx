@@ -1,4 +1,5 @@
 interface WorkspaceHeaderProps {
+  title?: string;
   connectionLabel: string;
   connectionTone: "online" | "checking" | "offline";
   apiVersion: string | null;
@@ -7,6 +8,7 @@ interface WorkspaceHeaderProps {
 }
 
 export function WorkspaceHeader({
+  title = "Workspace",
   connectionLabel,
   connectionTone,
   apiVersion,
@@ -17,7 +19,7 @@ export function WorkspaceHeader({
     <header className="workspace-header">
       <div>
         <p className="eyebrow">LOCAL WORKSPACE</p>
-        <h1>Workspace</h1>
+        <h1>{title}</h1>
       </div>
       <div className="header-actions">
         {apiVersion && <span className="api-version">API v{apiVersion}</span>}

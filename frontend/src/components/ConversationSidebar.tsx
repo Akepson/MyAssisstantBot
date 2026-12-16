@@ -6,6 +6,9 @@ interface ConversationSidebarProps {
   busy: boolean;
   onNew: () => void;
   onOpen: (conversationId: string) => void;
+  onRename: (conversation: ConversationSummary) => void;
+  onExport: (conversation: ConversationSummary) => void;
+  onExportAll: () => void;
   onDelete: (conversation: ConversationSummary) => void;
 }
 
@@ -26,6 +29,9 @@ export function ConversationSidebar({
   busy,
   onNew,
   onOpen,
+  onRename,
+  onExport,
+  onExportAll,
   onDelete,
 }: ConversationSidebarProps) {
   return (
@@ -35,9 +41,20 @@ export function ConversationSidebar({
           <p className="eyebrow">YOUR SPACE</p>
           <h2>Conversations <span>{conversations.length}</span></h2>
         </div>
-        <button className="new-conversation-button" type="button" onClick={onNew} disabled={busy}>
-          New
-        </button>
+        <div className="conversation-sidebar-heading-actions">
+          <button className="new-conversation-button" type="button" onClick={onNew} disabled={busy}>
+            New
+          </button>
+          <button
+            className="export-all-button"
+            type="button"
+            onClick={onExportAll}
+            disabled={busy || conversations.length === 0}
+            title="Export all conversations"
+          >
+            Export
+          </button>
+        </div>
       </div>
       {conversations.length === 0 ? (
         <p className="conversation-list-empty">
@@ -59,16 +76,38 @@ export function ConversationSidebar({
                   {conversation.model} · {formatDate(conversation.updated_at)}
                 </span>
               </button>
-              <button
-                className="conversation-delete-button"
-                type="button"
-                aria-label={`Delete ${conversation.title}`}
-                title="Delete conversation"
-                onClick={() => onDelete(conversation)}
-                disabled={busy}
-              >
-                ×
-              </button>
+              <div className="conversation-list-actions">
+                <button
+                  className="conversation-action-button"
+                  type="button"
+                  aria-label={"Rename " + conversation.title}
+                  title="Rename conversation"
+                  onClick={() => onRename(conversation)}
+                  disabled={busy}
+                >
+                  ✎
+                </button>
+                <button
+                  className="conversation-action-button"
+                  type="button"
+                  aria-label={"Export " + conversation.title}
+                  title="Export conversation"
+                  onClick={() => onExport(conversation)}
+                  disabled={busy}
+                >
+                  ↓
+                </button>
+                <button
+                  className="conversation-delete-button"
+                  type="button"
+                  aria-label={"Delete " + conversation.title}
+                  title="Delete conversation"
+                  onClick={() => onDelete(conversation)}
+                  disabled={busy}
+                >
+                  ×
+                </button>
+              </div>
             </li>
           ))}
         </ul>
