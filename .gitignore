@@ -45,3 +45,8 @@ desktop/src-tauri/target/
 # Rust/Tauri desktop build outputs
 desktop/src-tauri/target/
 desktop/src-tauri/gen/schemas/
+
+# Local desktop packaging outputs
+.venv-desktop-build/
+desktop/.build/
+desktop/src-tauri/binaries/

@@ -109,3 +109,31 @@ jobs:
 
       - name: Run tests
         run: uv run pytest --cov --cov-report=term-missing
+
+
+  desktop-macos-package:
+    name: macOS sidecar and DMG package
+    runs-on: macos-15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version 2.13.1 --locked
+      - name: Build the native macOS app and DMG
+        working-directory: desktop
+        run: cargo tauri build --bundles dmg

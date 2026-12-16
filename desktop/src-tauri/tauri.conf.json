@@ -10,7 +10,7 @@
     },
     "devUrl": "http://127.0.0.1:5173",
     "beforeBuildCommand": {
-      "script": "npm run build",
+      "script": "npm run build && node ../desktop/scripts/build-backend.mjs",
       "cwd": "../../frontend"
     },
     "frontendDist": "../../frontend/dist"
@@ -34,9 +34,12 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
     "icon": [
       "icons/icon.png"
+    ],
+    "externalBin": [
+      "binaries/myassistant-backend"
     ]
   }
 }

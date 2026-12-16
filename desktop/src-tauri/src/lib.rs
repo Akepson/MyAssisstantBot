@@ -10,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use tauri::{Manager, RunEvent, State};
+use tauri::{AppHandle, Manager, RunEvent, State};
 
 const BACKEND_START_TIMEOUT: Duration = Duration::from_secs(20);
 const BACKEND_STOP_TIMEOUT: Duration = Duration::from_secs(3);
@@ -77,7 +77,7 @@ struct BackendManager {
 }
 
 impl BackendManager {
-    fn start(&self) -> Result<DesktopConnection, String> {
+    fn start(&self, app: &AppHandle) -> Result<DesktopConnection, String> {
         let mut managed = self
             .managed
             .lock()
@@ -92,7 +92,7 @@ impl BackendManager {
 
         let port = reserve_loopback_port()?;
         let token = generate_api_token()?;
-        let mut command = backend_command(port)?;
+        let mut command = backend_command(app, port)?;
         command
             .env("MYASSISTANT_API_TOKEN", &token)
             .env("MYASSISTANT_ENVIRONMENT", "production")
@@ -134,8 +134,11 @@ impl Drop for BackendManager {
 }
 
 #[tauri::command]
-fn start_backend(manager: State<'_, BackendManager>) -> Result<DesktopConnection, String> {
-    manager.start()
+fn start_backend(
+    app: AppHandle,
+    manager: State<'_, BackendManager>,
+) -> Result<DesktopConnection, String> {
+    manager.start(&app)
 }
 
 fn reserve_loopback_port() -> Result<u16, String> {
@@ -209,7 +212,7 @@ fn project_root() -> Result<PathBuf, String> {
 }
 
 #[cfg(debug_assertions)]
-fn backend_command(port: u16) -> Result<Command, String> {
+fn backend_command(_app: &AppHandle, port: u16) -> Result<Command, String> {
     let root = project_root()?;
     let python = if cfg!(windows) {
         root.join(".venv").join("Scripts").join("python.exe")
@@ -236,11 +239,31 @@ fn backend_command(port: u16) -> Result<Command, String> {
 }
 
 #[cfg(not(debug_assertions))]
-fn backend_command(_port: u16) -> Result<Command, String> {
-    Err(
-        "This release build has no packaged Python backend sidecar yet. For now, use cargo tauri dev from a configured checkout."
-            .into(),
-    )
+fn backend_command(app: &AppHandle, port: u16) -> Result<Command, String> {
+    let executable = app
+        .path()
+        .resolve_external_bin("myassistant-backend")
+        .map_err(|error| format!("Could not locate the bundled Akepson backend: {error}"))?;
+    let data_directory = user_data_directory()?;
+
+    let mut command = Command::new(executable);
+    let port_argument = port.to_string();
+    command
+        .current_dir(data_directory)
+        .args(["serve", "--port", &port_argument]);
+    Ok(command)
+}
+
+#[cfg(not(debug_assertions))]
+fn user_data_directory() -> Result<PathBuf, String> {
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| "Could not locate the current user's home directory.".to_string())?;
+    let data_directory = home.join(".myassistant");
+    std::fs::create_dir_all(&data_directory).map_err(|error| {
+        format!("Could not create the local Akepson data directory: {error}")
+    })?;
+    Ok(data_directory)
 }
 
 fn configure_process_group(command: &mut Command) {
