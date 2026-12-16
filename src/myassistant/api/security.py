@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-
 TAURI_APP_ORIGINS = (
     "tauri://localhost",
     "http://tauri.localhost",

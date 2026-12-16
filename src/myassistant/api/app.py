@@ -20,10 +20,10 @@ from myassistant.api.routes.memories import router as memories_router
 from myassistant.api.routes.models import router as models_router
 from myassistant.api.routes.settings import router as settings_router
 from myassistant.api.security import (
+    TAURI_APP_ORIGINS,
     ApiTokenMiddleware,
     RequestBodySizeLimitMiddleware,
     SameOriginMiddleware,
-    TAURI_APP_ORIGINS,
 )
 from myassistant.application.conversations.session_service import ConversationSessionService
 from myassistant.application.ports.llm_provider import LLMProvider

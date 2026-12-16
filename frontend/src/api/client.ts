@@ -1,5 +1,5 @@
-import { parseSseEventBlock } from "./sse";
-import type { AssistantStreamEvent } from "./sse";
+import { parseSseEventBlock } from "./sse.ts";
+import type { AssistantStreamEvent } from "./sse.ts";
 
 let configuredApiBaseUrl = "";
 
