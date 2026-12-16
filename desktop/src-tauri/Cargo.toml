@@ -26,4 +26,3 @@ windows-sys = { version = "0.61", features = [
   "Win32_System_Console",
   "Win32_System_Threading",
 ] }
-serde = { version = "1", features = ["derive"] }
