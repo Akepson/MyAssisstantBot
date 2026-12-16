@@ -28,7 +28,7 @@ cargo install tauri-cli --version 2.13.1 --locked
 cargo tauri dev
 ~~~
 
-The Tauri CLI starts Vite from `frontend/` and opens the native Akepson window. The desktop shell then launches the project virtual-environment Python interpreter directly (not through a shell command), starts `myassistant serve` on a free IPv4 loopback port, and waits for an authenticated settings response before connecting the React interface.
+The Tauri CLI starts Vite from `frontend/` and opens the native Akepson window. The desktop shell then launches the project virtual-environment Python interpreter directly (not through a shell command), starts `myassistant serve` on a free IPv4 loopback port, and waits for an authenticated settings response before connecting the React interface. Before the Rust debug executable is compiled, the Tauri dev hook stages an inert, ignored sidecar placeholder for the current host target; the debug launcher does not execute it and continues to use `.venv`. The release build hook replaces that placeholder with the real PyInstaller backend.
 
 The API token is generated from operating-system randomness for this desktop process, passed to the backend through its environment, and returned to the frontend only through Tauri IPC. It stays in React memory; the desktop bootstrap does not write it to browser storage. The API only accepts the desktop webview origins `tauri://localhost` and `http://tauri.localhost`, plus the loopback Vite origin `http://127.0.0.1:5173` used by the desktop development server, when the launcher sets its private `MYASSISTANT_ALLOW_TAURI_ORIGIN=true` setting. Normal browser-launched API instances keep the stricter same-origin behavior.
 

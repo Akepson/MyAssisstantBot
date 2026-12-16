@@ -5,7 +5,7 @@
   "identifier": "com.akepson.desktop",
   "build": {
     "beforeDevCommand": {
-      "script": "npm run dev",
+      "script": "node ../desktop/scripts/prepare-dev-sidecar.mjs && npm run dev",
       "cwd": "../../frontend"
     },
     "devUrl": "http://127.0.0.1:5173",

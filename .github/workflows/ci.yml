@@ -61,6 +61,8 @@ jobs:
       - name: Build frontend assets
         working-directory: frontend
         run: npm run build
+      - name: Stage a development-only external sidecar placeholder
+        run: node desktop/scripts/prepare-dev-sidecar.mjs
       - name: Check Rust formatting
         run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml --all -- --check
       - name: Check desktop Rust code
