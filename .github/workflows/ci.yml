@@ -65,6 +65,8 @@ jobs:
         run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml --all -- --check
       - name: Check desktop Rust code
         run: cargo check --manifest-path desktop/src-tauri/Cargo.toml
+      - name: Run desktop Rust unit tests
+        run: cargo test --manifest-path desktop/src-tauri/Cargo.toml
 
   quality:
     name: Python ${{ matrix.python-version }}
