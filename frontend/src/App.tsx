@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 
 import {
   ApiError,
+  configureApiBaseUrl,
   createConversation,
   deleteConversation,
   exportAllConversations,
@@ -28,6 +29,7 @@ import { ModelCatalogue } from "./components/ModelCatalogue";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { downloadJson } from "./utils/download";
 import { WorkspaceHeader } from "./components/WorkspaceHeader";
+import { isDesktopRuntime, startDesktopBackend } from "./desktop";
 
 type ApiStatus = "checking" | "available" | "unavailable";
 type WorkspaceView = "workspace" | "settings";
@@ -49,6 +51,11 @@ function updateLastAssistant(
 }
 
 export function App() {
+  const desktopRuntime = isDesktopRuntime();
+  const [desktopStartupState, setDesktopStartupState] = useState<"starting" | "ready" | "failed">(
+    desktopRuntime ? "starting" : "ready",
+  );
+  const [desktopStartupError, setDesktopStartupError] = useState<string | null>(null);
   const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
   const [activeView, setActiveView] = useState<WorkspaceView>("workspace");
   const [apiVersion, setApiVersion] = useState<string | null>(null);
@@ -84,11 +91,47 @@ export function App() {
     }
   }, []);
 
+  const startDesktop = useCallback(async (): Promise<void> => {
+    if (!isDesktopRuntime()) return;
+    setDesktopStartupState("starting");
+    setDesktopStartupError(null);
+    setApiStatus("checking");
+    try {
+      const connection = await startDesktopBackend();
+      configureApiBaseUrl(connection.api_base_url);
+      const health = await getHealth();
+      let discoveredModels: AvailableModel[] = [];
+      let catalogueError: string | null = null;
+      try {
+        discoveredModels = await listModels(connection.api_token);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) throw error;
+        catalogueError = errorMessage(error);
+      }
+      const availableConversations = await listConversations(connection.api_token);
+      setApiToken(connection.api_token);
+      setApiVersion(health.version);
+      setApiStatus("available");
+      setModels(discoveredModels);
+      setConversations(availableConversations);
+      setModelError(catalogueError);
+      setDesktopStartupState("ready");
+    } catch (error) {
+      setApiStatus("unavailable");
+      setDesktopStartupError(errorMessage(error));
+      setDesktopStartupState("failed");
+    }
+  }, []);
+
   useEffect(() => {
+    if (desktopRuntime) {
+      void startDesktop();
+      return;
+    }
     const controller = new AbortController();
     void checkApi(controller.signal);
     return () => controller.abort();
-  }, [checkApi]);
+  }, [checkApi, desktopRuntime, startDesktop]);
 
   useEffect(() => {
     if (models.length === 0) {
@@ -459,7 +502,22 @@ export function App() {
           onCheck={() => void checkApi()}
         />
         <div className="workspace-content">
-          {!apiToken ? (
+          {!apiToken && desktopRuntime ? (
+            <section className="desktop-startup-panel" role="status" aria-live="polite">
+              <span className="eyebrow">DESKTOP RUNTIME</span>
+              <h2>{desktopStartupState === "starting" ? "Starting your local assistant…" : "The local assistant could not start"}</h2>
+              <p>
+                {desktopStartupState === "starting"
+                  ? "Akepson is launching its private Python API on a loopback-only port."
+                  : desktopStartupError ?? "The backend process did not become ready."}
+              </p>
+              {desktopStartupState === "failed" && (
+                <button className="primary-button" type="button" onClick={() => void startDesktop()}>
+                  Retry startup
+                </button>
+              )}
+            </section>
+          ) : !apiToken ? (
             <ConnectionPanel
               apiStatus={apiStatus}
               token={tokenDraft}
@@ -487,9 +545,11 @@ export function App() {
                     <p>The bearer token is held in memory and is not saved by this page.</p>
                   </div>
                 </div>
-                <button className="secondary-button" type="button" onClick={forgetToken} disabled={isSending}>
-                  Forget token
-                </button>
+                {!desktopRuntime && (
+                  <button className="secondary-button" type="button" onClick={forgetToken} disabled={isSending}>
+                    Forget token
+                  </button>
+                )}
               </section>
               <ModelCatalogue
                 models={models}

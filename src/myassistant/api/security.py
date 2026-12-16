@@ -7,6 +7,9 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
+TAURI_APP_ORIGINS = ("tauri://localhost", "http://tauri.localhost")
+
+
 class SameOriginMiddleware:
     """Reject cross-origin browser requests that can change application state.
 
@@ -16,8 +19,9 @@ class SameOriginMiddleware:
 
     _STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
-    def __init__(self, app: ASGIApp) -> None:
+    def __init__(self, app: ASGIApp, *, allow_tauri_origin: bool = False) -> None:
         self.app = app
+        self.allow_tauri_origin = allow_tauri_origin
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http" or scope["method"] not in self._STATE_CHANGING_METHODS:
@@ -29,7 +33,16 @@ class SameOriginMiddleware:
             await self.app(scope, receive, send)
             return
 
-        if len(origins) == 1 and self._is_same_origin(origins[0], scope):
+        tauri_origin_allowed = False
+        if self.allow_tauri_origin and len(origins) == 1:
+            try:
+                tauri_origin_allowed = origins[0].decode("ascii") in TAURI_APP_ORIGINS
+            except UnicodeDecodeError:
+                tauri_origin_allowed = False
+
+        if len(origins) == 1 and (
+            self._is_same_origin(origins[0], scope) or tauri_origin_allowed
+        ):
             await self.app(scope, receive, send)
             return
 

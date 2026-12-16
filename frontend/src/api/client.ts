@@ -1,6 +1,41 @@
 import { parseSseEventBlock } from "./sse";
 import type { AssistantStreamEvent } from "./sse";
 
+let configuredApiBaseUrl = "";
+
+export function configureApiBaseUrl(baseUrl: string): void {
+  let parsed: URL;
+  try {
+    parsed = new URL(baseUrl);
+  } catch {
+    throw new Error("The desktop backend returned an invalid local API address.");
+  }
+  if (
+    parsed.protocol !== "http:"
+    || parsed.hostname !== "127.0.0.1"
+    || parsed.username !== ""
+    || parsed.password !== ""
+    || parsed.pathname !== "/"
+    || parsed.search !== ""
+    || parsed.hash !== ""
+  ) {
+    throw new Error("The desktop backend address must be a plain 127.0.0.1 HTTP origin.");
+  }
+  configuredApiBaseUrl = parsed.origin;
+}
+
+export function resolveApiUrl(path: string): string {
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    throw new Error("API requests must use an absolute local path.");
+  }
+  return `${configuredApiBaseUrl}${path}`;
+}
+
+async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(resolveApiUrl(path), init);
+}
+
+
 export interface HealthResponse {
   status: "ok";
   service: "akepson";
@@ -238,7 +273,7 @@ function authenticatedHeaders(token: string, accept = "application/json"): Heade
 }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  const response = await fetch("/health", {
+  const response = await apiFetch("/health", {
     headers: { Accept: "application/json" },
     signal,
   });
@@ -246,7 +281,7 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 }
 
 export async function listModels(token: string): Promise<AvailableModel[]> {
-  const response = await fetch("/api/v1/models", {
+  const response = await apiFetch("/api/v1/models", {
     headers: authenticatedHeaders(token),
   });
   const payload = await readJson(response, isModelsResponse, "model catalogue");
@@ -254,7 +289,7 @@ export async function listModels(token: string): Promise<AvailableModel[]> {
 }
 
 export async function listConversations(token: string): Promise<ConversationSummary[]> {
-  const response = await fetch("/api/v1/conversations", {
+  const response = await apiFetch("/api/v1/conversations", {
     headers: authenticatedHeaders(token),
   });
   const payload = await readJson(response, isConversationsResponse, "conversation list");
@@ -265,7 +300,7 @@ export async function createConversation(
   token: string,
   model: string,
 ): Promise<CreatedConversation> {
-  const response = await fetch("/api/v1/conversations", {
+  const response = await apiFetch("/api/v1/conversations", {
     method: "POST",
     headers: {
       ...authenticatedHeaders(token),
@@ -280,7 +315,7 @@ export async function getConversation(
   token: string,
   conversationId: string,
 ): Promise<ConversationDetail> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/v1/conversations/${encodeURIComponent(conversationId)}`,
     { headers: authenticatedHeaders(token) },
   );
@@ -291,7 +326,7 @@ export async function deleteConversation(
   token: string,
   conversationId: string,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/v1/conversations/${encodeURIComponent(conversationId)}`,
     {
       method: "DELETE",
@@ -308,7 +343,7 @@ export async function streamMessage(
   signal: AbortSignal,
   onEvent: (event: AssistantStreamEvent) => void,
 ): Promise<void> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/v1/conversations/${encodeURIComponent(conversationId)}/messages`,
     {
       method: "POST",
@@ -361,7 +396,7 @@ export async function renameConversation(
   conversationId: string,
   title: string,
 ): Promise<ConversationSummary> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/v1/conversations/${encodeURIComponent(conversationId)}`,
     {
       method: "PATCH",
@@ -384,7 +419,7 @@ export async function exportConversation(
   token: string,
   conversationId: string,
 ): Promise<Blob> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/v1/conversations/${encodeURIComponent(conversationId)}/export`,
     { headers: authenticatedHeaders(token, "application/json") },
   );
@@ -392,14 +427,14 @@ export async function exportConversation(
 }
 
 export async function exportAllConversations(token: string): Promise<Blob> {
-  const response = await fetch("/api/v1/conversations/export", {
+  const response = await apiFetch("/api/v1/conversations/export", {
     headers: authenticatedHeaders(token, "application/json"),
   });
   return readExport(response);
 }
 
 export async function getPersistenceSettings(token: string): Promise<PersistenceSettings> {
-  const response = await fetch("/api/v1/settings", {
+  const response = await apiFetch("/api/v1/settings", {
     headers: authenticatedHeaders(token),
   });
   return readJson(response, isPersistenceSettings, "privacy settings");
@@ -409,7 +444,7 @@ export async function updatePersistenceMode(
   token: string,
   persistenceMode: "ephemeral" | "local",
 ): Promise<PersistenceSettings> {
-  const response = await fetch("/api/v1/settings/persistence", {
+  const response = await apiFetch("/api/v1/settings/persistence", {
     method: "PUT",
     headers: {
       ...authenticatedHeaders(token),
@@ -421,7 +456,7 @@ export async function updatePersistenceMode(
 }
 
 export async function deleteLocalHistory(token: string): Promise<LocalHistoryDeletion> {
-  const response = await fetch("/api/v1/settings/persistence/history", {
+  const response = await apiFetch("/api/v1/settings/persistence/history", {
     method: "DELETE",
     headers: authenticatedHeaders(token),
   });
@@ -429,7 +464,7 @@ export async function deleteLocalHistory(token: string): Promise<LocalHistoryDel
 }
 
 export async function listMemories(token: string): Promise<MemoryList> {
-  const response = await fetch("/api/v1/memories", {
+  const response = await apiFetch("/api/v1/memories", {
     headers: authenticatedHeaders(token),
   });
   return readJson(response, isMemoryList, "memory list");
@@ -440,7 +475,7 @@ export async function createMemory(
   content: string,
   category: MemoryCategory,
 ): Promise<MemoryItem> {
-  const response = await fetch("/api/v1/memories", {
+  const response = await apiFetch("/api/v1/memories", {
     method: "POST",
     headers: {
       ...authenticatedHeaders(token),
@@ -457,7 +492,7 @@ export async function updateMemory(
   content: string,
   category: MemoryCategory,
 ): Promise<MemoryItem> {
-  const response = await fetch(`/api/v1/memories/${encodeURIComponent(memoryId)}`, {
+  const response = await apiFetch(`/api/v1/memories/${encodeURIComponent(memoryId)}`, {
     method: "PUT",
     headers: {
       ...authenticatedHeaders(token),
@@ -469,7 +504,7 @@ export async function updateMemory(
 }
 
 export async function deleteMemory(token: string, memoryId: string): Promise<void> {
-  const response = await fetch(`/api/v1/memories/${encodeURIComponent(memoryId)}`, {
+  const response = await apiFetch(`/api/v1/memories/${encodeURIComponent(memoryId)}`, {
     method: "DELETE",
     headers: authenticatedHeaders(token),
   });
@@ -477,14 +512,14 @@ export async function deleteMemory(token: string, memoryId: string): Promise<voi
 }
 
 export async function exportMemories(token: string): Promise<Blob> {
-  const response = await fetch("/api/v1/memories/export", {
+  const response = await apiFetch("/api/v1/memories/export", {
     headers: authenticatedHeaders(token, "application/json"),
   });
   return readExport(response);
 }
 
 export async function deleteAllMemories(token: string): Promise<MemoryDeletion> {
-  const response = await fetch("/api/v1/memories", {
+  const response = await apiFetch("/api/v1/memories", {
     method: "DELETE",
     headers: authenticatedHeaders(token),
   });

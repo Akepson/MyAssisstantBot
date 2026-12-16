@@ -10,6 +10,7 @@ from typing import Literal
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from myassistant import __version__
@@ -22,6 +23,7 @@ from myassistant.api.security import (
     ApiTokenMiddleware,
     RequestBodySizeLimitMiddleware,
     SameOriginMiddleware,
+    TAURI_APP_ORIGINS,
 )
 from myassistant.application.conversations.session_service import ConversationSessionService
 from myassistant.application.ports.llm_provider import LLMProvider
@@ -170,11 +172,23 @@ def create_app(
         max_body_bytes=active_settings.max_request_body_bytes,
     )
     application.add_middleware(ApiTokenMiddleware, token=access_token)
-    application.add_middleware(SameOriginMiddleware)
+    application.add_middleware(
+        SameOriginMiddleware,
+        allow_tauri_origin=active_settings.allow_tauri_origin,
+    )
     application.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=LOCAL_ALLOWED_HOSTS,
     )
+    if active_settings.allow_tauri_origin:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(TAURI_APP_ORIGINS),
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+            allow_headers=["Accept", "Authorization", "Content-Type"],
+            allow_credentials=False,
+            max_age=300,
+        )
     application.include_router(health_router)
     application.include_router(models_router)
     application.include_router(settings_router)

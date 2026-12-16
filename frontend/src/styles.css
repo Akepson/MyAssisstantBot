@@ -124,3 +124,10 @@
   .memory-item { flex-direction: column; }
   .memory-item-actions { width: 100%; }
 }
+
+
+/* Desktop backend startup state */
+.desktop-startup-panel { display: grid; justify-items: start; gap: 12px; max-width: 620px; margin: 60px auto; padding: 26px; border: 1px solid var(--border); border-radius: 14px; background: #141e2b; }
+.desktop-startup-panel .eyebrow { margin: 0; color: #8fa9c6; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
+.desktop-startup-panel h2 { margin: 0; color: #e5edf6; font-size: 18px; font-weight: 600; }
+.desktop-startup-panel p { margin: 0; color: #a3b2c5; font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }

@@ -8,7 +8,7 @@ This guide covers the Python foundation, local interactive chat, API, and the fi
 - [uv](https://docs.astral.sh/uv/);
 - Git;
 - [Ollama](https://ollama.com/) for interactive chat and model discovery;
-- Node.js 22.12 or newer and npm 10 or newer (only when working on the React frontend).
+- Node.js 22.12 or newer and npm 10 or newer (for the React frontend); Rust stable/Cargo and the Tauri system prerequisites (for the desktop preview).
 
 Ollama does not need to be running for the health endpoint, CLI status command, or automated tests. The model-list API endpoint does require Ollama.
 
@@ -196,3 +196,19 @@ uv run pytest
 ```
 
 If you change behavior or configuration, update the README or the relevant guide in the same change.
+
+## Tauri desktop developer preview
+
+The native shell lives in `desktop/src-tauri/` and reuses the React app from `frontend/`. Install the operating-system prerequisites from the [Tauri v2 guide](https://v2.tauri.app/start/prerequisites/), prepare the Python environment with `uv sync --locked --group dev`, install the frontend dependencies, and install the matching Tauri CLI:
+
+```bash
+cd frontend
+npm ci
+cd ../desktop
+cargo install tauri-cli --version 2.13.1
+cargo tauri dev
+```
+
+The desktop runtime launches the Python API from the repository `.venv` using Rust's process API, selects an available loopback port, creates a fresh per-run bearer token, waits for an authenticated readiness check, and terminates the owned backend on application exit. The Tauri-specific CORS allowance is enabled only in the child process launched by this desktop shell. Browser-run APIs retain their normal same-origin restrictions. The token is passed to the React app through native IPC and remains memory-only.
+
+This is a developer preview, not yet a distributable desktop release. The Python sidecar, platform installers, signing, update flow, and packaged-backend lifecycle are still future work. See [desktop/README.md](../desktop/README.md) for details.

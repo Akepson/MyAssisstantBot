@@ -27,11 +27,15 @@ class FakeLLMProvider:
         yield ProviderChunk(content="Hello")
 
 
-def _create_test_app():
+def _create_test_app(*, allow_tauri_origin: bool = False):
     return create_app(
         model_catalog_provider=FakeModelCatalog(),
         llm_provider=FakeLLMProvider(),
-        settings=Settings(_env_file=None, environment="test"),
+        settings=Settings(
+            _env_file=None,
+            environment="test",
+            allow_tauri_origin=allow_tauri_origin,
+        ),
     )
 
 
@@ -117,3 +121,53 @@ def test_allows_requests_without_origin_for_local_cli_clients() -> None:
         return response.status_code
 
     assert asyncio.run(request()) == 201
+
+
+
+def test_rejects_tauri_origin_unless_desktop_mode_is_enabled() -> None:
+    async def request() -> tuple[int, int]:
+        app = _create_test_app()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:
+            disabled = await client.post(
+                "/api/v1/conversations",
+                json={},
+                headers={"Origin": "tauri://localhost"},
+            )
+        app = _create_test_app(allow_tauri_origin=True)
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:
+            enabled = await client.post(
+                "/api/v1/conversations",
+                json={},
+                headers={"Origin": "tauri://localhost"},
+            )
+        return disabled.status_code, enabled.status_code
+
+    assert asyncio.run(request()) == (403, 201)
+
+
+def test_tauri_origin_cors_preflight_is_limited_to_known_app_origins() -> None:
+    async def request() -> tuple[int, str | None, int]:
+        transport = ASGITransport(app=_create_test_app(allow_tauri_origin=True))
+        async with AsyncClient(transport=transport, base_url="http://127.0.0.1:8000") as client:
+            allowed = await client.options(
+                "/api/v1/conversations",
+                headers={
+                    "Origin": "http://tauri.localhost",
+                    "Access-Control-Request-Method": "POST",
+                    "Access-Control-Request-Headers": "authorization,content-type",
+                },
+            )
+            rejected = await client.post(
+                "/api/v1/conversations",
+                json={},
+                headers={"Origin": "https://tauri.localhost"},
+            )
+        return (
+            allowed.status_code,
+            allowed.headers.get("access-control-allow-origin"),
+            rejected.status_code,
+        )
+
+    assert asyncio.run(request()) == (200, "http://tauri.localhost", 403)

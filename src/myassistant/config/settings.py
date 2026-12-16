@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     max_request_body_bytes: int = Field(default=262_144, ge=1_024, le=10_485_760)
     max_concurrent_generations: int = Field(default=2, ge=1, le=8)
     api_token: SecretStr | None = None
+    allow_tauri_origin: bool = False
     persistence_mode: Literal["ephemeral", "local"] | None = None
     persistence_settings_path: Path = Path("~/.myassistant/settings.json")
     database_path: Path = Path("~/.myassistant/history.sqlite3")

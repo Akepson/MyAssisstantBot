@@ -6,7 +6,7 @@ Akepson is an early stage project to build a capable personal assistant around l
 
 The project started as a small Python and Ollama experiment. We are keeping that spirit: learn by building, make thoughtful decisions, and add complexity only when it earns its place.
 
-> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The React + TypeScript workspace checks the local API, lists installed models, loads and navigates conversations, streams SSE responses, and supports cancellation. Settings and Tauri desktop integration remain in development.
+> **Project status:** early development. The provider-neutral assistant engine, interactive CLI, versioned model catalogue, ephemeral conversation/SSE API, and a first same-origin browser chat client are available. The React + TypeScript workspace checks the local API, lists installed models, loads and navigates conversations, streams SSE responses, and supports cancellation. The React + TypeScript frontend now includes privacy and memory controls; a Tauri 2 developer-preview shell starts and stops the local Python API automatically. Packaged desktop releases remain in development.
 
 ## What we are building
 
@@ -28,7 +28,7 @@ The repository currently includes:
 - a FastAPI application with health, model-catalogue, and conversation endpoints, including listing, transcript retrieval, manual renaming, and opt-in SQLite history;
 - normalized Server-Sent Events for streamed assistant replies;
 - a small responsive browser chat client served by FastAPI, with local model selection, streaming replies, conversation navigation, generated and manually editable titles, and individual deletion;
-- an initial React + TypeScript frontend workspace built with Vite, ready for shared web and desktop UI work;
+- a React + TypeScript frontend workspace built with Vite, shared with an initial Tauri 2 desktop development shell;
 - an explicitly user-approved long-term memory panel with separate SQLite storage, inspection, editing, export, and deletion;
 - unit and API tests;
 - Ruff, mypy, pytest, and GitHub Actions checks.
@@ -105,6 +105,10 @@ Start the backend in a second terminal from the repository root with `uv run mya
 ```bash
 uv run myassistant serve --reload --port 8000
 ```
+
+### Run the Tauri desktop preview
+
+See [desktop/README.md](desktop/README.md) for native prerequisites and setup. The first Tauri shell is a developer preview: it starts the Python API from the repository virtual environment on a free loopback port and stops it when the desktop app exits. It does not yet package the Python backend for distribution.
 
 The `serve` command always binds to `127.0.0.1` and does not provide a host override. Do not expose this API on a network; remote access is not supported at this stage. Open `http://127.0.0.1:8000/` for the browser chat client and paste the temporary bearer token shown in the server terminal. The health check at `http://127.0.0.1:8000/health` remains public. The API reference is at `http://127.0.0.1:8000/docs`; versioned API calls require the bearer token.
 

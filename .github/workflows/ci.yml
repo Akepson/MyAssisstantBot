@@ -37,6 +37,35 @@ jobs:
       - name: Test frontend stream protocol
         working-directory: frontend
         run: npm test
+  desktop:
+    name: Tauri desktop check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22"
+      - name: Install Linux desktop build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl file libssl-dev libxdo-dev librsvg2-dev \
+            patchelf libwebkit2gtk-4.1-dev
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci --no-audit --no-fund
+      - name: Build frontend assets
+        working-directory: frontend
+        run: npm run build
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path desktop/src-tauri/Cargo.toml --all -- --check
+      - name: Check desktop Rust code
+        run: cargo check --manifest-path desktop/src-tauri/Cargo.toml
+
   quality:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest

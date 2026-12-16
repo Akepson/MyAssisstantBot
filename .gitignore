@@ -41,3 +41,7 @@ desktop/src-tauri/target/
 *.sqlite3-*
 *.db
 *.db-journal
+
+# Rust/Tauri desktop build outputs
+desktop/src-tauri/target/
+desktop/src-tauri/gen/schemas/
