@@ -203,6 +203,7 @@ fn probe_backend(port: u16, token: &str) -> bool {
     response.starts_with("HTTP/1.1 200") && response.contains("\"persistence_mode\"")
 }
 
+#[cfg(debug_assertions)]
 fn project_root() -> Result<PathBuf, String> {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .ancestors()
@@ -260,9 +261,8 @@ fn user_data_directory() -> Result<PathBuf, String> {
         .map(PathBuf::from)
         .ok_or_else(|| "Could not locate the current user's home directory.".to_string())?;
     let data_directory = home.join(".myassistant");
-    std::fs::create_dir_all(&data_directory).map_err(|error| {
-        format!("Could not create the local Akepson data directory: {error}")
-    })?;
+    std::fs::create_dir_all(&data_directory)
+        .map_err(|error| format!("Could not create the local Akepson data directory: {error}"))?;
     Ok(data_directory)
 }
 
