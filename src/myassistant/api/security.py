@@ -7,7 +7,11 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 
-TAURI_APP_ORIGINS = ("tauri://localhost", "http://tauri.localhost")
+TAURI_APP_ORIGINS = (
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "http://127.0.0.1:5173",
+)
 
 
 class SameOriginMiddleware:

@@ -123,7 +123,6 @@ def test_allows_requests_without_origin_for_local_cli_clients() -> None:
     assert asyncio.run(request()) == 201
 
 
-
 def test_rejects_tauri_origin_unless_desktop_mode_is_enabled() -> None:
     async def request() -> tuple[int, int]:
         app = _create_test_app()
