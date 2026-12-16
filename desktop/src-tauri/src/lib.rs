@@ -38,7 +38,9 @@ impl ManagedBackend {
     fn is_ready(&mut self) -> Result<bool, String> {
         match self.child.try_wait() {
             Ok(Some(_)) => Ok(false),
-            Err(error) => Err(format!("Could not inspect the local backend process: {error}")),
+            Err(error) => Err(format!(
+                "Could not inspect the local backend process: {error}"
+            )),
             Ok(None) => Ok(probe_backend(self.port, &self.token)),
         }
     }
@@ -160,7 +162,9 @@ fn wait_for_backend(backend: &mut ManagedBackend) -> Result<(), String> {
             .try_wait()
             .map_err(|error| format!("Could not inspect the local backend process: {error}"))?
         {
-            return Err(format!("The local Python backend exited during startup ({status})."));
+            return Err(format!(
+                "The local Python backend exited during startup ({status})."
+            ));
         }
         if probe_backend(backend.port, &backend.token) {
             return Ok(());
@@ -221,15 +225,13 @@ fn backend_command(port: u16) -> Result<Command, String> {
 
     let mut command = Command::new(python);
     let port_argument = port.to_string();
-    command
-        .current_dir(root)
-        .args([
-            "-c",
-            "from myassistant.cli.main import main; main()",
-            "serve",
-            "--port",
-            &port_argument,
-        ]);
+    command.current_dir(root).args([
+        "-c",
+        "from myassistant.cli.main import main; main()",
+        "serve",
+        "--port",
+        &port_argument,
+    ]);
     Ok(command)
 }
 
