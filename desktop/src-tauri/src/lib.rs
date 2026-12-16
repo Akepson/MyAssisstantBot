@@ -214,7 +214,7 @@ fn backend_command(port: u16) -> Result<Command, String> {
     };
     if !python.is_file() {
         return Err(
-            "The project virtual environment is missing. From the repository root, run              `uv sync --locked --group dev`, then start the desktop app again."
+            "The project virtual environment is missing. Run uv sync --locked --group dev from the repository root, then restart the desktop app."
                 .into(),
         );
     }
@@ -236,7 +236,7 @@ fn backend_command(port: u16) -> Result<Command, String> {
 #[cfg(not(debug_assertions))]
 fn backend_command(_port: u16) -> Result<Command, String> {
     Err(
-        "This build does not yet include the packaged Python backend sidecar.          Release packaging is a later milestone; use `cargo tauri dev` from a configured checkout."
+        "This release build has no packaged Python backend sidecar yet. For now, use cargo tauri dev from a configured checkout."
             .into(),
     )
 }

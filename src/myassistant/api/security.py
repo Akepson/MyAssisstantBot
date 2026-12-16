@@ -44,9 +44,7 @@ class SameOriginMiddleware:
             except UnicodeDecodeError:
                 tauri_origin_allowed = False
 
-        if len(origins) == 1 and (
-            self._is_same_origin(origins[0], scope) or tauri_origin_allowed
-        ):
+        if len(origins) == 1 and (self._is_same_origin(origins[0], scope) or tauri_origin_allowed):
             await self.app(scope, receive, send)
             return
 
