@@ -52,7 +52,8 @@ def configure_cli(
     )
 
 
-def test_status_command_is_human_readable() -> None:
+def test_status_command_is_human_readable(monkeypatch: MonkeyPatch) -> None:
+    configure_cli(monkeypatch)
     result = runner.invoke(cli_module.app, ["status"])
 
     assert result.exit_code == 0
