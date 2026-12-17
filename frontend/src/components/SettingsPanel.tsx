@@ -8,6 +8,7 @@ import {
   deleteLocalHistory,
   deleteMemory,
   exportMemories,
+  getDiagnostics,
   getPersistenceSettings,
   listMemories,
   updateMemory,
@@ -15,6 +16,7 @@ import {
 } from "../api/client";
 import { downloadJson } from "../utils/download";
 import type {
+  DiagnosticsReport,
   MemoryCategory,
   MemoryItem,
   PersistenceSettings,
@@ -56,6 +58,7 @@ export function SettingsPanel({
   const [memoryDatabaseAvailable, setMemoryDatabaseAvailable] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isExportingDiagnostics, setIsExportingDiagnostics] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [memoryContent, setMemoryContent] = useState("");
@@ -240,6 +243,24 @@ export function SettingsPanel({
     }
   }
 
+  async function downloadDiagnosticsReport(): Promise<void> {
+    if (isExportingDiagnostics) return;
+    setIsExportingDiagnostics(true);
+    setError(null);
+    try {
+      const report: DiagnosticsReport = await getDiagnostics(token);
+      const blob = new Blob([JSON.stringify(report, null, 2) + "\\n"], {
+        type: "application/json",
+      });
+      downloadJson(blob, "akepson-diagnostics.json");
+      setNotice("A redacted technical report was exported. It does not contain chat or memory content.");
+    } catch (caught) {
+      handleError(caught);
+    } finally {
+      setIsExportingDiagnostics(false);
+    }
+  }
+
   return (
     <div className="settings-page">
       <section className="settings-intro">
@@ -250,6 +271,32 @@ export function SettingsPanel({
 
       {error && <p className="settings-message settings-error" role="alert">{error}</p>}
       {notice && <p className="settings-message settings-notice" role="status">{notice}</p>}
+
+      <section className="settings-card" aria-labelledby="diagnostics-heading">
+        <div className="settings-card-heading">
+          <div>
+            <p className="eyebrow">SUPPORT</p>
+            <h3 id="diagnostics-heading">Redacted diagnostics</h3>
+          </div>
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={() => void downloadDiagnosticsReport()}
+            disabled={isExportingDiagnostics}
+          >
+            {isExportingDiagnostics ? "Preparing report…" : "Export diagnostics"}
+          </button>
+        </div>
+        <p className="settings-description">
+          Create a report on demand with the Akepson version, operating-system family, Python version,
+          storage mode, default model, and local model-provider availability.
+        </p>
+        <p className="settings-muted">
+          The report excludes conversations, approved memories, bearer tokens, server addresses,
+          local file paths, and environment-variable values. It is generated only when you request it.
+          It does not yet include startup logs or stack traces.
+        </p>
+      </section>
 
       <section className="settings-card" aria-labelledby="history-heading">
         <div className="settings-card-heading">

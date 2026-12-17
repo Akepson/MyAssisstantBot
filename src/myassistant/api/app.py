@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from myassistant import __version__
 from myassistant.api.routes.conversations import router as conversations_router
+from myassistant.api.routes.diagnostics import router as diagnostics_router
 from myassistant.api.routes.health import router as health_router
 from myassistant.api.routes.memories import router as memories_router
 from myassistant.api.routes.models import router as models_router
@@ -161,6 +162,8 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.api_token = access_token
+    application.state.diagnostics_environment = active_settings.environment
+    application.state.diagnostics_default_model = active_settings.default_model
     application.state.persistence_manager = persistence_manager
     application.state.memory_store = memory_store
     application.state.persistence_mode = persistence_mode
@@ -190,6 +193,7 @@ def create_app(
             max_age=300,
         )
     application.include_router(health_router)
+    application.include_router(diagnostics_router)
     application.include_router(models_router)
     application.include_router(settings_router)
     application.include_router(memories_router)

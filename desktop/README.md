@@ -57,6 +57,12 @@ Packaged builds use `~/.myassistant/` as their working and local-data directory.
 
 The Tauri sidecar is generated locally and ignored by Git. It is not committed to the repository. The build remains unsigned and is intended for local validation; signing, Apple notarization, automatic updates, and broader platform support are not included yet.
 
+## Redacted support diagnostics
+
+The authenticated settings view can export an on-demand JSON diagnostics report while the local API is running. It includes the Akepson and Python versions, operating-system family (not the OS release or machine name), runtime environment, active persistence mode, configured default model, and whether the local model provider responds (with a model count when available).
+
+The report deliberately excludes conversation transcripts, approved memory contents, bearer tokens, environment-variable values, server addresses, and local filesystem paths. Provider exception text is not copied into the report. The report is created only after the user selects **Export diagnostics**; it is not uploaded automatically. It currently does not contain startup logs or stack traces, so it cannot yet diagnose a backend that fails before the API becomes available.
+
 ## macOS packaged-app smoke test
 
 The Apple Silicon macOS DMG was built locally and installed. The installed application was launched from Applications and verified by the project maintainer to start the bundled backend, answer local-model chat requests, create and reopen conversations, and work again after closing and relaunching the app without starting Vite, the repository virtual environment, or the development command. The first tested package is unsigned; Gatekeeper signing and Apple notarization remain release-readiness work.

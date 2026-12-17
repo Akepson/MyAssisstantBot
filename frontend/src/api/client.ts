@@ -42,6 +42,19 @@ export interface HealthResponse {
   version: string;
 }
 
+export interface DiagnosticsReport {
+  schema_version: 1;
+  generated_at: string;
+  app_version: string;
+  operating_system: "macOS" | "Windows" | "Linux" | "Other";
+  python_version: string;
+  environment: "development" | "test" | "production";
+  persistence_mode: "ephemeral" | "local";
+  default_model: string;
+  model_provider_available: boolean;
+  installed_model_count: number | null;
+}
+
 export interface AvailableModel {
   name: string;
   size_bytes?: number | null;
@@ -138,6 +151,28 @@ function isHealthResponse(value: unknown): value is HealthResponse {
     && value.status === "ok"
     && value.service === "akepson"
     && typeof value.version === "string";
+}
+
+function isDiagnosticsReport(value: unknown): value is DiagnosticsReport {
+  return isRecord(value)
+    && value.schema_version === 1
+    && typeof value.generated_at === "string"
+    && typeof value.app_version === "string"
+    && (value.operating_system === "macOS"
+      || value.operating_system === "Windows"
+      || value.operating_system === "Linux"
+      || value.operating_system === "Other")
+    && typeof value.python_version === "string"
+    && (value.environment === "development"
+      || value.environment === "test"
+      || value.environment === "production")
+    && (value.persistence_mode === "ephemeral" || value.persistence_mode === "local")
+    && typeof value.default_model === "string"
+    && typeof value.model_provider_available === "boolean"
+    && (value.installed_model_count === null
+      || (typeof value.installed_model_count === "number"
+        && Number.isInteger(value.installed_model_count)
+        && value.installed_model_count >= 0));
 }
 
 function isAvailableModel(value: unknown): value is AvailableModel {
@@ -281,6 +316,13 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
     signal,
   });
   return readJson(response, isHealthResponse, "health");
+}
+
+export async function getDiagnostics(token: string): Promise<DiagnosticsReport> {
+  const response = await apiFetch("/api/v1/diagnostics", {
+    headers: authenticatedHeaders(token),
+  });
+  return readJson(response, isDiagnosticsReport, "diagnostics");
 }
 
 export async function listModels(token: string): Promise<AvailableModel[]> {

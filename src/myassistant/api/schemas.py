@@ -15,6 +15,21 @@ class HealthResponse(BaseModel):
     version: str
 
 
+class DiagnosticsResponse(BaseModel):
+    """Technical support report that deliberately excludes user and machine secrets."""
+
+    schema_version: Literal[1] = 1
+    generated_at: datetime
+    app_version: str
+    operating_system: Literal["macOS", "Windows", "Linux", "Other"]
+    python_version: str
+    environment: Literal["development", "test", "production"]
+    persistence_mode: Literal["ephemeral", "local"]
+    default_model: str
+    model_provider_available: bool
+    installed_model_count: int | None = Field(default=None, ge=0)
+
+
 class AvailableModelResponse(BaseModel):
     """Provider-neutral metadata for one locally installed model."""
 
