@@ -56,3 +56,7 @@ Release builds launch the bundled sidecar directly, without requiring the user t
 Packaged builds use `~/.myassistant/` as their working and local-data directory. Optional release configuration can be placed in `~/.myassistant/.env`; this is separate from the ignored repository `.env` used during developer runs. The application does not create, overwrite, or migrate either `.env` file. SQLite history, memory, and preferences continue to use their existing paths under `~/.myassistant/`.
 
 The Tauri sidecar is generated locally and ignored by Git. It is not committed to the repository. The build remains unsigned and is intended for local validation; signing, Apple notarization, automatic updates, and broader platform support are not included yet.
+
+## macOS packaged-app smoke test
+
+The Apple Silicon macOS DMG was built locally and installed. The installed application was launched from Applications and verified by the project maintainer to start the bundled backend, answer local-model chat requests, create and reopen conversations, and work again after closing and relaunching the app without starting Vite, the repository virtual environment, or the development command. The first tested package is unsigned; Gatekeeper signing and Apple notarization remain release-readiness work.
