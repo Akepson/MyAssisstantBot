@@ -249,7 +249,7 @@ export function SettingsPanel({
     setError(null);
     try {
       const report: DiagnosticsReport = await getDiagnostics(token);
-      const blob = new Blob([JSON.stringify(report, null, 2) + "\\n"], {
+      const blob = new Blob([JSON.stringify(report, null, 2) ], {
         type: "application/json",
       });
       downloadJson(blob, "akepson-diagnostics.json");
